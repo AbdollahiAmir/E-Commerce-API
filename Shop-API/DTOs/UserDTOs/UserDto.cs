@@ -21,5 +21,7 @@
         public DateTime CreatedAt { get; set; }
 
         public DateTime? UpdatedAt { get; set; }
+
+        public string RowVersion { get; set; } = null!;
     }
 }

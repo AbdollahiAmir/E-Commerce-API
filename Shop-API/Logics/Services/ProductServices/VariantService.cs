@@ -354,6 +354,7 @@ namespace Shop_API.Logics.Services.ProductServices
             return _context.ProductVariants.AsNoTracking().Where(v => v.Id == id).Select(v => new VariantDto
             {
                 Id = v.Id,
+                RowVersion = v.RowVersion,
                 ProductId = v.ProductId,
                 ProductName = v.Product.Name,
                 Sku = v.SKU,
@@ -385,6 +386,8 @@ namespace Shop_API.Logics.Services.ProductServices
 
             var variant = await _context.ProductVariants.Include(v => v.AttributeValues).FirstOrDefaultAsync(v => v.Id == id, cancellationToken)
                 ?? throw new NotFoundException("نوع محصول مورد نظر یافت نشد.");
+
+            RowVersionGuard.EnsureCurrent(variant.RowVersion, dto.RowVersion);
 
             var changed = false;
 

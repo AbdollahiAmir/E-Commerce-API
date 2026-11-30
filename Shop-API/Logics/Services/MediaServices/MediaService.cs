@@ -218,7 +218,9 @@ namespace Shop_API.Logics.Services.MediaServices
                 return;
             }
 
+            // مقدار واقعی دیتابیس لازم است، نه نمونه‌ی تغییرکرده‌ی داخل ChangeTracker
             var media = await _context.Media
+                .AsNoTracking()
                 .FirstOrDefaultAsync(
                     m => m.Id == id,
                     cancellationToken);
@@ -400,7 +402,16 @@ namespace Shop_API.Logics.Services.MediaServices
                         mediaId);
                 }
 
-                _logger.LogError(
+                // خطای ورودی کاربر یا لغو درخواست، خطای سرور نیست
+                var level = exception switch
+                {
+                    ArgumentException => LogLevel.Warning,
+                    OperationCanceledException when cancellationToken.IsCancellationRequested => LogLevel.Information,
+                    _ => LogLevel.Error
+                };
+
+                _logger.Log(
+                    level,
                     exception,
                     "آپلود رسانه {MediaId} ناموفق بود.",
                     mediaId);
@@ -539,6 +550,10 @@ namespace Shop_API.Logics.Services.MediaServices
             {
                 try
                 {
+                    // تصویر مشترک که هنوز استفاده می‌شود، حالت عادی است
+                    if (await IsUsedAsync(id, CancellationToken.None))
+                        continue;
+
                     await DeleteUnusedMediaAsync(
                         id,
                         CancellationToken.None);

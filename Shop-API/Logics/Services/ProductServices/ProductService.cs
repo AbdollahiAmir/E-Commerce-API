@@ -253,6 +253,7 @@ namespace Shop_API.Logics.Services.ProductServices
             return _context.Products.AsNoTracking().Where(p => p.Id == id).Select(p => new ProductDto
             {
                 Id = p.Id,
+                RowVersion = p.RowVersion,
                 Name = p.Name,
                 Slug = p.Slug,
                 Description = p.Description,
@@ -278,6 +279,8 @@ namespace Shop_API.Logics.Services.ProductServices
             await _context.LockProductAsync(id, cancellationToken);
 
             var product = await _context.Products.Include(p => p.Categories).FirstOrDefaultAsync(p => p.Id == id, cancellationToken) ?? throw new NotFoundException("محصول مورد نظر یافت نشد.");
+
+            RowVersionGuard.EnsureCurrent(product.RowVersion, dto.RowVersion);
 
             if (dto.BrandId.HasValue && dto.RemoveBrand)
             {

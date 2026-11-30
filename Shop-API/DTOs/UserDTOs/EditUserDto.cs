@@ -8,5 +8,8 @@ namespace Shop_API.DTOs.UserDTOs
         public string? FullName { get; set; }
 
         public bool? IsActive { get; set; }
+
+        [Required(ErrorMessage = "نسخه‌ی رکورد (rowVersion) الزامی است.")]
+        public string RowVersion { get; set; } = null!;
     }
 }

@@ -17,5 +17,7 @@
         public DateTime CreatedAt { get; set; }
 
         public bool Inherited { get; set; }
+
+        public byte[]? RowVersion { get; set; }
     }
 }

@@ -5,6 +5,7 @@ using Shop_API.Constants;
 using Shop_API.Data;
 using Shop_API.DTOs.RoleDTOs;
 using Shop_API.Exceptions;
+using Shop_API.Logics.Helpers;
 using Shop_API.Logics.IServices.IAuthServices;
 using Shop_API.Models.AuthModels;
 
@@ -170,6 +171,7 @@ namespace Shop_API.Logics.Services.AuthServices
                 .Select(r => new RoleDto
                 {
                     Id = r.Id,
+                    RowVersion = r.ConcurrencyStamp ?? RowVersionGuard.UnsetStamp,
                     Name = r.Name!,
                     DisplayName = r.DisplayName,
                     Description = r.Description,
@@ -223,7 +225,8 @@ namespace Shop_API.Logics.Services.AuthServices
                 DisplayName = NormalizeDisplayName(dto.DisplayName),
                 Description = NormalizeDescription(dto.Description),
                 Level = dto.Level,
-                IsSystem = false
+                IsSystem = false,
+                ConcurrencyStamp = Guid.NewGuid().ToString()
             };
 
             await using var transaction = await _context.Database.BeginTransactionAsync(cancellationToken);
@@ -320,6 +323,8 @@ namespace Shop_API.Logics.Services.AuthServices
             EnsureManageable(actor, role);
 
             await EnsureNotOwnRoleAsync(actorId, id, cancellationToken);
+
+            RowVersionGuard.EnsureCurrent(role.ConcurrencyStamp, dto.RowVersion);
 
             var changed = false;
 

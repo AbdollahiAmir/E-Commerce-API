@@ -44,6 +44,7 @@ namespace Shop_API.Logics.Services.ProductServices
             return new VariantImageDto
             {
                 Id = image.Id,
+                RowVersion = image.RowVersion,
                 VariantId = image.ProductVariantId,
                 MediaId = image.MediaId,
                 AltText = image.AltText,
@@ -200,6 +201,7 @@ namespace Shop_API.Logics.Services.ProductServices
                 .Select(i => new VariantImageDto
                 {
                     Id = i.Id,
+                    RowVersion = i.RowVersion,
                     VariantId = i.ProductVariantId,
                     MediaId = i.MediaId,
                     AltText = i.AltText,
@@ -219,6 +221,9 @@ namespace Shop_API.Logics.Services.ProductServices
             await EnsureOwnImagesAsync(variantId, cancellationToken);
 
             var image = await GetImageAsync(variantId, imageId, cancellationToken);
+
+            RowVersionGuard.EnsureCurrent(image.RowVersion, dto.RowVersion);
+
             var changed = false;
 
             if (dto.AltText != null)

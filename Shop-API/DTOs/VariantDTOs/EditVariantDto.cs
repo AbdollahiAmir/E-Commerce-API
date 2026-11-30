@@ -25,5 +25,8 @@ namespace Shop_API.DTOs.VariantDTOs
 
         [MaxLength(10, ErrorMessage = "هر نوع محصول حداکثر می‌تواند ۱۰ ویژگی داشته باشد.")]
         public List<VariantAttributeInputDto>? Attributes { get; set; }
+
+        [Required(ErrorMessage = "نسخه‌ی رکورد (rowVersion) الزامی است.")]
+        public byte[] RowVersion { get; set; } = null!;
     }
 }

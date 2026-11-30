@@ -6,6 +6,7 @@ using Shop_API.Data;
 using Shop_API.DTOs.MediaDTOs;
 using Shop_API.DTOs.UserDTOs;
 using Shop_API.Exceptions;
+using Shop_API.Logics.Helpers;
 using Shop_API.Logics.IServices.IAuthServices;
 
 namespace Shop_API.Logics.Services.AuthServices
@@ -113,6 +114,7 @@ namespace Shop_API.Logics.Services.AuthServices
                 .Select(u => new UserDto
                 {
                     Id = u.Id,
+                    RowVersion = u.ConcurrencyStamp ?? RowVersionGuard.UnsetStamp,
                     FullName = u.FullName,
                     PhoneNumber = u.PhoneNumber!,
                     PhoneNumberConfirmed = u.PhoneNumberConfirmed,
@@ -253,6 +255,8 @@ namespace Shop_API.Logics.Services.AuthServices
 
             var user = await _context.Users.FirstAsync(u => u.Id == id, cancellationToken);
 
+            RowVersionGuard.EnsureCurrent(user.ConcurrencyStamp, dto.RowVersion);
+
             var changed = false;
 
             var deactivated = false;
@@ -325,6 +329,10 @@ namespace Shop_API.Logics.Services.AuthServices
 
             await EnsureCanManageAsync(actor, actorId, id, cancellationToken);
 
+            var user = await _context.Users.FirstAsync(u => u.Id == id, cancellationToken);
+
+            RowVersionGuard.EnsureCurrent(user.ConcurrencyStamp, dto.RowVersion);
+
             var roles = await _context.Roles
                 .AsNoTracking()
                 .Where(r => roleIds.Contains(r.Id))
@@ -372,8 +380,12 @@ namespace Shop_API.Logics.Services.AuthServices
                     .ExecuteDeleteAsync(cancellationToken);
             }
 
-            if (toAdd.Count > 0)
+            if (toAdd.Count > 0 || toRemove.Count > 0)
             {
+                user.UpdatedAt = DateTime.UtcNow;
+
+                user.ConcurrencyStamp = Guid.NewGuid().ToString();
+
                 _context.UserRoles.AddRange(toAdd.Select(roleId => new IdentityUserRole<int>
                 {
                     UserId = id,

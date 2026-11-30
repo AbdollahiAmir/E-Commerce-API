@@ -39,6 +39,7 @@ namespace Shop_API.Logics.Services.ProductServices
             return new BrandDto
             {
                 Id = brand.Id,
+                RowVersion = brand.RowVersion,
                 Name = brand.Name,
                 Slug = brand.Slug,
                 Description = brand.Description,
@@ -165,6 +166,7 @@ namespace Shop_API.Logics.Services.ProductServices
                 .Select(b => new BrandDto
                 {
                     Id = b.Id,
+                    RowVersion = b.RowVersion,
                     Name = b.Name,
                     Slug = b.Slug,
                     Description = b.Description,
@@ -184,6 +186,8 @@ namespace Shop_API.Logics.Services.ProductServices
             var brand = await _context.Brands
                 .FirstOrDefaultAsync(b => b.Id == id, cancellationToken)
                 ?? throw new NotFoundException("برند مورد نظر یافت نشد.");
+
+            RowVersionGuard.EnsureCurrent(brand.RowVersion, dto.RowVersion);
 
             if (dto.LogoMediaId.HasValue && dto.RemoveLogo)
                 throw new ArgumentException("نمی‌توان هم‌زمان لوگوی جدید تعیین کرد و لوگوی فعلی را حذف کرد.");

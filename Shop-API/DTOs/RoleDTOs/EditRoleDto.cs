@@ -14,5 +14,8 @@ namespace Shop_API.DTOs.RoleDTOs
         public int? Level { get; set; }
 
         public List<string>? Permissions { get; set; }
+
+        [Required(ErrorMessage = "نسخه‌ی رکورد (rowVersion) الزامی است.")]
+        public string RowVersion { get; set; } = null!;
     }
 }

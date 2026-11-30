@@ -42,6 +42,7 @@ namespace Shop_API.Logics.Services.ProductServices
             return new CategoryDto
             {
                 Id = category.Id,
+                RowVersion = category.RowVersion,
                 Name = category.Name,
                 Slug = category.Slug,
                 Description = category.Description,
@@ -313,6 +314,8 @@ namespace Shop_API.Logics.Services.ProductServices
             var category = await _context.Categories
                 .FirstOrDefaultAsync(c => c.Id == id, cancellationToken)
                 ?? throw new NotFoundException("دسته‌بندی مورد نظر یافت نشد.");
+
+            RowVersionGuard.EnsureCurrent(category.RowVersion, dto.RowVersion);
 
             if (dto.ImageMediaId.HasValue && dto.RemoveImage)
                 throw new ArgumentException("نمی‌توان هم‌زمان تصویر جدید تعیین کرد و تصویر فعلی را حذف کرد.");

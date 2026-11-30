@@ -11,5 +11,8 @@ namespace Shop_API.DTOs.VariantDTOs
         public int? DisplayOrder { get; set; }
 
         public bool? IsMain { get; set; }
+
+        [Required(ErrorMessage = "نسخه‌ی رکورد (rowVersion) الزامی است.")]
+        public byte[] RowVersion { get; set; } = null!;
     }
 }

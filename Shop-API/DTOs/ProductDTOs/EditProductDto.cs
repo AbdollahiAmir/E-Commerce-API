@@ -23,5 +23,8 @@ namespace Shop_API.DTOs.ProductDTOs
         public List<int>? CategoryIds { get; set; }
 
         public bool? IsActive { get; set; }
+
+        [Required(ErrorMessage = "نسخه‌ی رکورد (rowVersion) الزامی است.")]
+        public byte[] RowVersion { get; set; } = null!;
     }
 }

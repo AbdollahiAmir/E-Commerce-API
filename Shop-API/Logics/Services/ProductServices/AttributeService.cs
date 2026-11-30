@@ -4,6 +4,7 @@ using Shop_API.Data;
 using Shop_API.DTOs.AttributeDTOs;
 using Shop_API.DTOs.MediaDTOs;
 using Shop_API.Exceptions;
+using Shop_API.Logics.Helpers;
 using Shop_API.Logics.IServices.IProductServices;
 using Shop_API.Models.ProductModels;
 
@@ -27,6 +28,7 @@ namespace Shop_API.Logics.Services.ProductServices
             return new AttributeDto
             {
                 Id = attribute.Id,
+                RowVersion = attribute.RowVersion,
                 Name = attribute.Name,
                 Code = attribute.Code,
                 IsColor = attribute.IsColor,
@@ -159,6 +161,7 @@ namespace Shop_API.Logics.Services.ProductServices
             return _context.ProductAttributes.AsNoTracking().Where(a => a.Id == id).Select(a => new AttributeDto
             {
                 Id = a.Id,
+                RowVersion = a.RowVersion,
                 Name = a.Name,
                 Code = a.Code,
                 IsColor = a.IsColor,
@@ -171,6 +174,8 @@ namespace Shop_API.Logics.Services.ProductServices
         public async Task<AttributeDto> EditAsync(int id, EditAttributeDto dto, CancellationToken cancellationToken = default)
         {
             var attribute = await _context.ProductAttributes.FirstOrDefaultAsync(a => a.Id == id, cancellationToken) ?? throw new NotFoundException("ویژگی مورد نظر یافت نشد.");
+
+            RowVersionGuard.EnsureCurrent(attribute.RowVersion, dto.RowVersion);
 
             var changed = false;
 
