@@ -1,5 +1,4 @@
-﻿
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Shop_API.Models.MediaModels;
 
@@ -26,6 +25,10 @@ namespace Shop_API.Data.Configuration.MediaConfigurations
                 table.HasCheckConstraint(
                     "CK_Media_DeletionState",
                     "([IsDeleting] = 0 AND [DeletionRequestedAt] IS NULL) OR ([IsDeleting] = 1 AND [DeletionRequestedAt] IS NOT NULL)");
+
+                table.HasCheckConstraint(
+                    "CK_Media_UploadState",
+                    "([IsUploading] = 0 AND [UploadStartedAt] IS NULL) OR ([IsUploading] = 1 AND [UploadStartedAt] IS NOT NULL AND [IsDeleting] = 0 AND [DeletionRequestedAt] IS NULL)");
             });
 
             builder.HasKey(m => m.Id);
@@ -47,6 +50,13 @@ namespace Shop_API.Data.Configuration.MediaConfigurations
 
             builder.Property(m => m.CreatedAt)
                 .IsRequired();
+
+            builder.Property(m => m.IsUploading)
+                .HasDefaultValue(false)
+                .IsRequired();
+
+            builder.Property(m => m.UploadStartedAt)
+                .IsRequired(false);
 
             builder.Property(m => m.IsDeleting)
                 .HasDefaultValue(false)

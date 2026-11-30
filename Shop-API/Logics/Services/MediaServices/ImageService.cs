@@ -466,7 +466,11 @@ namespace Shop_API.Logics.Services.MediaServices
 
         // Publics
 
-        public async Task<ImageSaveResult> SaveAsync(IFormFile image, string storageFolder, CancellationToken cancellationToken = default)
+        public async Task<ImageSaveResult> SaveAsync(
+    IFormFile image,
+    string storageFolder,
+    Guid mediaId,
+    CancellationToken cancellationToken = default)
         {
             await _processingSemaphore.WaitAsync(cancellationToken);
 
@@ -513,7 +517,7 @@ namespace Shop_API.Logics.Services.MediaServices
 
                 cancellationToken.ThrowIfCancellationRequested();
 
-                var fileName = Guid.NewGuid().ToString("N");
+                var fileName = mediaId.ToString("N");
 
                 mainPath = Path.Combine(directory, $"{fileName}.webp");
 
@@ -563,16 +567,30 @@ namespace Shop_API.Logics.Services.MediaServices
             }
         }
 
-        public Task DeleteAsync(string storageKey, CancellationToken cancellationToken = default)
+        public Task DeleteAsync(
+    string storageKey,
+    CancellationToken cancellationToken = default)
         {
             cancellationToken.ThrowIfCancellationRequested();
 
             var mainPath = GetStorageFilePath(storageKey);
 
-            var thumbnailPath = Path.Combine(Path.GetDirectoryName(mainPath)!, $"{Path.GetFileNameWithoutExtension(mainPath)}_thumb.webp");
+            var directory = Path.GetDirectoryName(mainPath)!;
+
+            var fileName = Path.GetFileNameWithoutExtension(mainPath);
+
+            var thumbnailPath = Path.Combine(
+                directory,
+                $"{fileName}_thumb.webp");
+
+            var tempMainPath = mainPath + ".tmp";
+
+            var tempThumbnailPath = thumbnailPath + ".tmp";
 
             DeleteFile(mainPath);
             DeleteFile(thumbnailPath);
+            DeleteFile(tempMainPath);
+            DeleteFile(tempThumbnailPath);
 
             return Task.CompletedTask;
         }

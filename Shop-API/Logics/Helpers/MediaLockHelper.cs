@@ -1,5 +1,4 @@
-﻿
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using Shop_API.Data;
 
 namespace Shop_API.Logics.Helpers
@@ -30,23 +29,28 @@ namespace Shop_API.Logics.Helpers
             Guid mediaId,
             CancellationToken cancellationToken = default)
         {
-            var locked = await LockAsync(context, mediaId, cancellationToken);
+            var locked = await LockAsync(
+                context,
+                mediaId,
+                cancellationToken);
 
             if (!locked)
             {
                 throw new ArgumentException(
-                    "تصویر انتخاب‌شده یافت نشد یا در حال حذف است.");
+                    "تصویر انتخاب‌شده یافت نشد یا در حال پردازش است.");
             }
 
             var available = await context.Media
                 .AnyAsync(
-                    m => m.Id == mediaId && !m.IsDeleting,
+                    m => m.Id == mediaId &&
+                         !m.IsDeleting &&
+                         !m.IsUploading,
                     cancellationToken);
 
             if (!available)
             {
                 throw new ArgumentException(
-                    "تصویر انتخاب‌شده یافت نشد یا در حال حذف است.");
+                    "تصویر انتخاب‌شده یافت نشد یا در حال پردازش است.");
             }
         }
     }

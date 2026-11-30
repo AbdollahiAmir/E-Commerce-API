@@ -356,6 +356,11 @@ namespace Shop_API.Migrations
                         .HasColumnType("bit")
                         .HasDefaultValue(false);
 
+                    b.Property<bool>("IsUploading")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
                     b.Property<string>("OriginalFileName")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
@@ -373,6 +378,9 @@ namespace Shop_API.Migrations
                         .IsRequired()
                         .HasColumnType("nvarchar(450)");
 
+                    b.Property<DateTime?>("UploadStartedAt")
+                        .HasColumnType("datetime2");
+
                     b.Property<int?>("Width")
                         .HasColumnType("int");
 
@@ -388,6 +396,8 @@ namespace Shop_API.Migrations
                             t.HasCheckConstraint("CK_Media_Height", "[Height] IS NULL OR [Height] > 0");
 
                             t.HasCheckConstraint("CK_Media_Size", "[Size] > 0");
+
+                            t.HasCheckConstraint("CK_Media_UploadState", "([IsUploading] = 0 AND [UploadStartedAt] IS NULL) OR ([IsUploading] = 1 AND [UploadStartedAt] IS NOT NULL AND [IsDeleting] = 0 AND [DeletionRequestedAt] IS NULL)");
 
                             t.HasCheckConstraint("CK_Media_Width", "[Width] IS NULL OR [Width] > 0");
                         });

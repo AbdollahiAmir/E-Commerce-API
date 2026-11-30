@@ -1,5 +1,4 @@
-﻿
-using Shop_API.Models.ProductModels;
+﻿using Shop_API.Models.ProductModels;
 
 namespace Shop_API.Models.MediaModels
 {
@@ -20,6 +19,10 @@ namespace Shop_API.Models.MediaModels
         public int? Height { get; set; }
 
         public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+
+        public bool IsUploading { get; set; }
+
+        public DateTime? UploadStartedAt { get; set; }
 
         public bool IsDeleting { get; set; }
 
