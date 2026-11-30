@@ -1,8 +1,10 @@
-﻿using Microsoft.Data.SqlClient;
+﻿
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Shop_API.Data;
 using Shop_API.DTOs.ProductDTOs;
 using Shop_API.Exceptions;
+using Shop_API.Logics.Helpers;
 using Shop_API.Logics.IServices.IMediaServices;
 using Shop_API.Logics.IServices.IProductServices;
 using Shop_API.Models.ProductModels;
@@ -26,16 +28,13 @@ namespace Shop_API.Logics.Services.ProductServices
         private static string? NormalizeAltText(string? altText)
         {
             var value = altText?.Trim();
-
             return string.IsNullOrEmpty(value) ? null : value;
         }
 
         private static int ValidateDisplayOrder(int displayOrder)
         {
             if (displayOrder < 0)
-            {
                 throw new ArgumentException("ترتیب نمایش نمی‌تواند منفی باشد.");
-            }
 
             return displayOrder;
         }
@@ -81,9 +80,7 @@ namespace Shop_API.Logics.Services.ProductServices
                 .ToListAsync(cancellationToken);
 
             if (locked.Count == 0)
-            {
                 throw new NotFoundException("محصول مورد نظر یافت نشد.");
-            }
         }
 
         private Task DemoteOtherMainImagesAsync(int productId, int? exceptImageId, CancellationToken cancellationToken)
@@ -95,24 +92,26 @@ namespace Shop_API.Logics.Services.ProductServices
 
         private async Task<ProductImage> GetImageAsync(int productId, int imageId, CancellationToken cancellationToken)
         {
-            return await _context.ProductImages.FirstOrDefaultAsync(i => i.Id == imageId && i.ProductId == productId, cancellationToken)
+            return await _context.ProductImages
+                .FirstOrDefaultAsync(i => i.Id == imageId && i.ProductId == productId, cancellationToken)
                 ?? throw new NotFoundException("تصویر مورد نظر برای این محصول یافت نشد.");
         }
 
         public async Task<ProductImageDto> AddAsync(int productId, AddProductImageDto dto, CancellationToken cancellationToken = default)
         {
-            var displayOrder = dto.DisplayOrder.HasValue ? ValidateDisplayOrder(dto.DisplayOrder.Value) : (int?)null;
+            var displayOrder = dto.DisplayOrder.HasValue
+                ? ValidateDisplayOrder(dto.DisplayOrder.Value)
+                : (int?)null;
 
-            await using var transaction = await _context.Database.BeginTransactionAsync(cancellationToken);
+            await using var transaction =
+                await _context.Database.BeginTransactionAsync(cancellationToken);
 
             await LockProductAsync(productId, cancellationToken);
 
-            var mediaAvailable = await _context.Media.AnyAsync(m => m.Id == dto.MediaId && !m.IsDeleting, cancellationToken);
-
-            if (!mediaAvailable)
-            {
-                throw new ArgumentException("تصویر انتخاب‌شده یافت نشد یا در حال حذف است.");
-            }
+            await MediaLockHelper.EnsureAvailableAsync(
+                _context,
+                dto.MediaId,
+                cancellationToken);
 
             var existing = await _context.ProductImages
                 .AsNoTracking()
@@ -123,21 +122,15 @@ namespace Shop_API.Logics.Services.ProductServices
             var count = existing.Count;
 
             if (count >= MaxImagesPerProduct)
-            {
                 throw new ConflictException($"هر محصول حداکثر می‌تواند {MaxImagesPerProduct} تصویر داشته باشد.");
-            }
 
             if (existing.Any(i => i.MediaId == dto.MediaId))
-            {
                 throw new ConflictException("این تصویر قبلاً برای این محصول ثبت شده است.");
-            }
 
             var isMain = dto.IsMain || count == 0;
 
             if (isMain && count > 0)
-            {
                 await DemoteOtherMainImagesAsync(productId, null, cancellationToken);
-            }
 
             displayOrder ??= count == 0 ? 0 : existing.Max(i => i.DisplayOrder) + 1;
 
@@ -154,7 +147,6 @@ namespace Shop_API.Logics.Services.ProductServices
             _context.ProductImages.Add(image);
 
             await SaveAsync(cancellationToken);
-
             await transaction.CommitAsync(cancellationToken);
 
             return Map(image);
@@ -162,12 +154,11 @@ namespace Shop_API.Logics.Services.ProductServices
 
         public async Task<IReadOnlyList<ProductImageDto>> GetAllAsync(int productId, CancellationToken cancellationToken = default)
         {
-            var productExists = await _context.Products.AnyAsync(p => p.Id == productId, cancellationToken);
+            var productExists = await _context.Products
+                .AnyAsync(p => p.Id == productId, cancellationToken);
 
             if (!productExists)
-            {
                 throw new NotFoundException("محصول مورد نظر یافت نشد.");
-            }
 
             return await _context.ProductImages
                 .AsNoTracking()
@@ -189,12 +180,12 @@ namespace Shop_API.Logics.Services.ProductServices
 
         public async Task<ProductImageDto> EditAsync(int productId, int imageId, EditProductImageDto dto, CancellationToken cancellationToken = default)
         {
-            await using var transaction = await _context.Database.BeginTransactionAsync(cancellationToken);
+            await using var transaction =
+                await _context.Database.BeginTransactionAsync(cancellationToken);
 
             await LockProductAsync(productId, cancellationToken);
 
             var image = await GetImageAsync(productId, imageId, cancellationToken);
-
             var changed = false;
 
             if (dto.AltText != null)
@@ -204,7 +195,6 @@ namespace Shop_API.Logics.Services.ProductServices
                 if (altText != image.AltText)
                 {
                     image.AltText = altText;
-
                     changed = true;
                 }
             }
@@ -216,7 +206,6 @@ namespace Shop_API.Logics.Services.ProductServices
                 if (displayOrder != image.DisplayOrder)
                 {
                     image.DisplayOrder = displayOrder;
-
                     changed = true;
                 }
             }
@@ -224,16 +213,12 @@ namespace Shop_API.Logics.Services.ProductServices
             if (dto.IsMain.HasValue)
             {
                 if (!dto.IsMain.Value && image.IsMain)
-                {
                     throw new ArgumentException("برای تغییر تصویر اصلی، یکی از تصاویر دیگر را به‌عنوان تصویر اصلی انتخاب کنید.");
-                }
 
                 if (dto.IsMain.Value && !image.IsMain)
                 {
                     await DemoteOtherMainImagesAsync(productId, image.Id, cancellationToken);
-
                     image.IsMain = true;
-
                     changed = true;
                 }
             }
@@ -241,7 +226,6 @@ namespace Shop_API.Logics.Services.ProductServices
             if (changed)
             {
                 await SaveAsync(cancellationToken);
-
                 await transaction.CommitAsync(cancellationToken);
             }
 
@@ -250,14 +234,13 @@ namespace Shop_API.Logics.Services.ProductServices
 
         public async Task DeleteAsync(int productId, int imageId, CancellationToken cancellationToken = default)
         {
-            await using var transaction = await _context.Database.BeginTransactionAsync(cancellationToken);
+            await using var transaction =
+                await _context.Database.BeginTransactionAsync(cancellationToken);
 
             await LockProductAsync(productId, cancellationToken);
 
             var image = await GetImageAsync(productId, imageId, cancellationToken);
-
             var wasMain = image.IsMain;
-
             var mediaId = image.MediaId;
 
             _context.ProductImages.Remove(image);
@@ -277,7 +260,9 @@ namespace Shop_API.Logics.Services.ProductServices
                 {
                     await _context.ProductImages
                         .Where(i => i.Id == nextId.Value)
-                        .ExecuteUpdateAsync(setters => setters.SetProperty(i => i.IsMain, true), cancellationToken);
+                        .ExecuteUpdateAsync(
+                            setters => setters.SetProperty(i => i.IsMain, true),
+                            cancellationToken);
                 }
             }
 

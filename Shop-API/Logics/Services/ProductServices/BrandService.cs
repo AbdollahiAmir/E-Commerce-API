@@ -1,4 +1,5 @@
-﻿using Microsoft.Data.SqlClient;
+﻿
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Shop_API.Data;
 using Shop_API.DTOs.BrandDTOs;
@@ -15,7 +16,7 @@ namespace Shop_API.Logics.Services.ProductServices
     {
         private const int MaxPageSize = 100;
         private const int SlugMaxLength = 200;
-        private const string MediaDeletedMessage = "تصویر انتخاب‌شده هم‌زمان حذف شد. لطفاً تصویر دیگری انتخاب کنید.";
+        private const string MediaDeletedMessage = "تصویر انتخاب‌شده هم‌زمان حذف شد. لطفاً دوباره تلاش کنید.";
         private const string HasProductsMessage = "این برند دارای محصول است و قابل حذف نیست. در صورت نیاز می‌توانید آن را غیرفعال کنید.";
 
         private readonly AppDbContext _context;
@@ -30,7 +31,6 @@ namespace Shop_API.Logics.Services.ProductServices
         private static string? NormalizeDescription(string? description)
         {
             var value = description?.Trim();
-
             return string.IsNullOrEmpty(value) ? null : value;
         }
 
@@ -47,16 +47,6 @@ namespace Shop_API.Logics.Services.ProductServices
                 CreatedAt = brand.CreatedAt,
                 UpdatedAt = brand.UpdatedAt
             };
-        }
-
-        private async Task EnsureMediaAvailableAsync(Guid mediaId, CancellationToken cancellationToken)
-        {
-            var exists = await _context.Media.AnyAsync(m => m.Id == mediaId && !m.IsDeleting, cancellationToken);
-
-            if (!exists)
-            {
-                throw new ArgumentException("تصویر انتخاب‌شده یافت نشد یا در حال حذف است.");
-            }
         }
 
         private async Task SaveAsync(string foreignKeyConflictMessage, CancellationToken cancellationToken)
@@ -84,16 +74,24 @@ namespace Shop_API.Logics.Services.ProductServices
             var name = dto.Name?.Trim() ?? string.Empty;
 
             if (name.Length == 0)
-            {
                 throw new ArgumentException("نام برند الزامی است.");
-            }
+
+            await using var transaction =
+                await _context.Database.BeginTransactionAsync(cancellationToken);
 
             if (dto.LogoMediaId.HasValue)
             {
-                await EnsureMediaAvailableAsync(dto.LogoMediaId.Value, cancellationToken);
+                await MediaLockHelper.EnsureAvailableAsync(
+                    _context,
+                    dto.LogoMediaId.Value,
+                    cancellationToken);
             }
 
-            var slug = await SlugHelper.GenerateUniqueAsync(dto.Slug, name, candidate => _context.Brands.AnyAsync(b => b.Slug == candidate, cancellationToken), SlugMaxLength);
+            var slug = await SlugHelper.GenerateUniqueAsync(
+                dto.Slug,
+                name,
+                candidate => _context.Brands.AnyAsync(b => b.Slug == candidate, cancellationToken),
+                SlugMaxLength);
 
             var brand = new Brand
             {
@@ -108,6 +106,7 @@ namespace Shop_API.Logics.Services.ProductServices
             _context.Brands.Add(brand);
 
             await SaveAsync(MediaDeletedMessage, cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
 
             return ToDto(brand);
         }
@@ -115,42 +114,39 @@ namespace Shop_API.Logics.Services.ProductServices
         public async Task<PagedResult<BrandListDto>> GetPagedAsync(int page, int pageSize, string? search, CancellationToken cancellationToken = default)
         {
             if (page < 1)
-            {
                 throw new ArgumentException("شماره صفحه باید بزرگ‌تر یا مساوی ۱ باشد.");
-            }
 
             if (pageSize < 1 || pageSize > MaxPageSize)
-            {
                 throw new ArgumentException($"تعداد آیتم‌های هر صفحه باید بین ۱ تا {MaxPageSize} باشد.");
-            }
 
             var skip = (long)(page - 1) * pageSize;
 
             if (skip > int.MaxValue)
-            {
                 throw new ArgumentException("شماره صفحه معتبر نیست.");
-            }
 
             var query = _context.Brands.AsNoTracking();
-
             var term = search?.Trim();
 
             if (!string.IsNullOrEmpty(term))
-            {
                 query = query.Where(b => b.Name.Contains(term) || b.Slug.Contains(term));
-            }
 
             var totalCount = await query.CountAsync(cancellationToken);
 
-            var items = await query.OrderBy(b => b.Name).ThenBy(b => b.Id).Skip((int)skip).Take(pageSize).Select(b => new BrandListDto
-            {
-                Id = b.Id,
-                Name = b.Name,
-                Slug = b.Slug,
-                LogoMediaId = b.LogoMediaId,
-                IsActive = b.IsActive,
-                ProductCount = b.Products.Count()
-            }).ToListAsync(cancellationToken);
+            var items = await query
+                .OrderBy(b => b.Name)
+                .ThenBy(b => b.Id)
+                .Skip((int)skip)
+                .Take(pageSize)
+                .Select(b => new BrandListDto
+                {
+                    Id = b.Id,
+                    Name = b.Name,
+                    Slug = b.Slug,
+                    LogoMediaId = b.LogoMediaId,
+                    IsActive = b.IsActive,
+                    ProductCount = b.Products.Count()
+                })
+                .ToListAsync(cancellationToken);
 
             return new PagedResult<BrandListDto>
             {
@@ -163,30 +159,36 @@ namespace Shop_API.Logics.Services.ProductServices
 
         public Task<BrandDto?> GetByIdAsync(int id, CancellationToken cancellationToken = default)
         {
-            return _context.Brands.AsNoTracking().Where(b => b.Id == id).Select(b => new BrandDto
-            {
-                Id = b.Id,
-                Name = b.Name,
-                Slug = b.Slug,
-                Description = b.Description,
-                LogoMediaId = b.LogoMediaId,
-                IsActive = b.IsActive,
-                CreatedAt = b.CreatedAt,
-                UpdatedAt = b.UpdatedAt
-            }).FirstOrDefaultAsync(cancellationToken);
+            return _context.Brands
+                .AsNoTracking()
+                .Where(b => b.Id == id)
+                .Select(b => new BrandDto
+                {
+                    Id = b.Id,
+                    Name = b.Name,
+                    Slug = b.Slug,
+                    Description = b.Description,
+                    LogoMediaId = b.LogoMediaId,
+                    IsActive = b.IsActive,
+                    CreatedAt = b.CreatedAt,
+                    UpdatedAt = b.UpdatedAt
+                })
+                .FirstOrDefaultAsync(cancellationToken);
         }
 
         public async Task<BrandDto> EditAsync(int id, EditBrandDto dto, CancellationToken cancellationToken = default)
         {
-            var brand = await _context.Brands.FirstOrDefaultAsync(b => b.Id == id, cancellationToken) ?? throw new NotFoundException("برند مورد نظر یافت نشد.");
+            await using var transaction =
+                await _context.Database.BeginTransactionAsync(cancellationToken);
+
+            var brand = await _context.Brands
+                .FirstOrDefaultAsync(b => b.Id == id, cancellationToken)
+                ?? throw new NotFoundException("برند مورد نظر یافت نشد.");
 
             if (dto.LogoMediaId.HasValue && dto.RemoveLogo)
-            {
                 throw new ArgumentException("نمی‌توان هم‌زمان لوگوی جدید تعیین کرد و لوگوی فعلی را حذف کرد.");
-            }
 
             var previousLogoMediaId = brand.LogoMediaId;
-
             var changed = false;
 
             if (dto.Name != null)
@@ -194,26 +196,26 @@ namespace Shop_API.Logics.Services.ProductServices
                 var name = dto.Name.Trim();
 
                 if (name.Length == 0)
-                {
                     throw new ArgumentException("نام برند نمی‌تواند خالی باشد.");
-                }
 
                 if (name != brand.Name)
                 {
                     brand.Name = name;
-
                     changed = true;
                 }
             }
 
             if (dto.Slug != null)
             {
-                var slug = await SlugHelper.GenerateUniqueAsync(dto.Slug, brand.Name, candidate => _context.Brands.AnyAsync(b => b.Slug == candidate && b.Id != brand.Id, cancellationToken), SlugMaxLength);
+                var slug = await SlugHelper.GenerateUniqueAsync(
+                    dto.Slug,
+                    brand.Name,
+                    candidate => _context.Brands.AnyAsync(b => b.Slug == candidate && b.Id != brand.Id, cancellationToken),
+                    SlugMaxLength);
 
                 if (slug != brand.Slug)
                 {
                     brand.Slug = slug;
-
                     changed = true;
                 }
             }
@@ -225,7 +227,6 @@ namespace Shop_API.Logics.Services.ProductServices
                 if (description != brand.Description)
                 {
                     brand.Description = description;
-
                     changed = true;
                 }
             }
@@ -233,53 +234,54 @@ namespace Shop_API.Logics.Services.ProductServices
             if (dto.RemoveLogo && brand.LogoMediaId != null)
             {
                 brand.LogoMediaId = null;
-
                 changed = true;
             }
 
             if (dto.LogoMediaId.HasValue && dto.LogoMediaId != brand.LogoMediaId)
             {
-                await EnsureMediaAvailableAsync(dto.LogoMediaId.Value, cancellationToken);
+                await MediaLockHelper.EnsureAvailableAsync(
+                    _context,
+                    dto.LogoMediaId.Value,
+                    cancellationToken);
 
                 brand.LogoMediaId = dto.LogoMediaId;
-
                 changed = true;
             }
 
             if (dto.IsActive.HasValue && dto.IsActive.Value != brand.IsActive)
             {
                 brand.IsActive = dto.IsActive.Value;
-
                 changed = true;
             }
 
             if (!changed)
             {
+                await transaction.CommitAsync(cancellationToken);
                 return ToDto(brand);
             }
 
             brand.UpdatedAt = DateTime.UtcNow;
 
             await SaveAsync(MediaDeletedMessage, cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
 
             if (previousLogoMediaId.HasValue && previousLogoMediaId != brand.LogoMediaId)
-            {
                 await _mediaService.DeleteIfUnusedAsync([previousLogoMediaId.Value]);
-            }
 
             return ToDto(brand);
         }
 
         public async Task DeleteAsync(int id, CancellationToken cancellationToken = default)
         {
-            var brand = await _context.Brands.FirstOrDefaultAsync(b => b.Id == id, cancellationToken) ?? throw new NotFoundException("برند مورد نظر یافت نشد.");
+            var brand = await _context.Brands
+                .FirstOrDefaultAsync(b => b.Id == id, cancellationToken)
+                ?? throw new NotFoundException("برند مورد نظر یافت نشد.");
 
-            var hasProducts = await _context.Products.AnyAsync(p => p.BrandId == id, cancellationToken);
+            var hasProducts = await _context.Products
+                .AnyAsync(p => p.BrandId == id, cancellationToken);
 
             if (hasProducts)
-            {
                 throw new ConflictException(HasProductsMessage);
-            }
 
             var logoMediaId = brand.LogoMediaId;
 
@@ -288,9 +290,7 @@ namespace Shop_API.Logics.Services.ProductServices
             await SaveAsync(HasProductsMessage, cancellationToken);
 
             if (logoMediaId.HasValue)
-            {
                 await _mediaService.DeleteIfUnusedAsync([logoMediaId.Value]);
-            }
         }
     }
 }
