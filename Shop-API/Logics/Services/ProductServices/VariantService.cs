@@ -1,4 +1,5 @@
-﻿using Microsoft.Data.SqlClient;
+﻿
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Shop_API.Data;
 using Shop_API.DTOs.MediaDTOs;
@@ -535,6 +536,11 @@ namespace Shop_API.Logics.Services.ProductServices
             if (delta == 0)
             {
                 throw new ArgumentException("مقدار تغییر موجودی نمی‌تواند صفر باشد.");
+            }
+
+            if (delta == int.MinValue)
+            {
+                throw new ArgumentException("مقدار تغییر موجودی معتبر نیست.");
             }
 
             var now = DateTime.UtcNow;

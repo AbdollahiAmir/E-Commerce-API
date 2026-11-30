@@ -1,4 +1,5 @@
-﻿using Microsoft.EntityFrameworkCore;
+﻿
+using Microsoft.EntityFrameworkCore;
 using Shop_API.Data;
 using Shop_API.DTOs.MediaDTOs;
 using Shop_API.Exceptions;
@@ -17,11 +18,16 @@ namespace Shop_API.Logics.Services.MediaServices
 
         private readonly AppDbContext _context;
         private readonly IImageService _imageService;
+        private readonly ILogger<MediaService> _logger;
 
-        public MediaService(AppDbContext context, IImageService imageService)
+        public MediaService(
+            AppDbContext context,
+            IImageService imageService,
+            ILogger<MediaService> logger)
         {
             _context = context;
             _imageService = imageService;
+            _logger = logger;
         }
 
         private static string GetSafeFileName(string? fileName)
@@ -43,20 +49,32 @@ namespace Shop_API.Logics.Services.MediaServices
             return name;
         }
 
-        private async Task TryDeleteFileAsync(string storageKey)
+        private async Task DeletePhysicalFileAsync(string storageKey, CancellationToken cancellationToken)
         {
             try
             {
-                await _imageService.DeleteAsync(storageKey, CancellationToken.None);
+                await _imageService.DeleteAsync(storageKey, cancellationToken);
             }
-            catch
+            catch (Exception exception)
             {
+                _logger.LogError(
+                    exception,
+                    "حذف فایل رسانه با کلید {StorageKey} با خطا مواجه شد.",
+                    storageKey);
+
+                throw;
             }
         }
 
         private Task<bool> IsUsedAsync(Guid id, CancellationToken cancellationToken)
         {
-            return _context.Media.AnyAsync(m => m.Id == id && (m.BrandLogos.Any() || m.CategoryImages.Any() || m.ProductVariantImages.Any() || m.ProductImages.Any()), cancellationToken);
+            return _context.Media.AnyAsync(
+                m => m.Id == id &&
+                (m.BrandLogos.Any() ||
+                 m.CategoryImages.Any() ||
+                 m.ProductVariantImages.Any() ||
+                 m.ProductImages.Any()),
+                cancellationToken);
         }
 
         private Task UnmarkDeletionAsync(Guid id)
@@ -65,7 +83,8 @@ namespace Shop_API.Logics.Services.MediaServices
                 .Where(m => m.Id == id && m.IsDeleting)
                 .ExecuteUpdateAsync(setters => setters
                     .SetProperty(m => m.IsDeleting, false)
-                    .SetProperty(m => m.DeletionRequestedAt, (DateTime?)null), CancellationToken.None);
+                    .SetProperty(m => m.DeletionRequestedAt, (DateTime?)null),
+                    CancellationToken.None);
         }
 
         private async Task SaveAsync(CancellationToken cancellationToken)
@@ -80,7 +99,65 @@ namespace Shop_API.Logics.Services.MediaServices
             }
         }
 
-        public async Task<MediaUploadDto> UploadAsync(IFormFile image, CancellationToken cancellationToken = default)
+        private async Task DeleteUnusedMediaAsync(Guid id, CancellationToken cancellationToken)
+        {
+            var media = await _context.Media
+                .FirstOrDefaultAsync(m => m.Id == id, cancellationToken);
+
+            if (media == null)
+            {
+                return;
+            }
+
+            if (await IsUsedAsync(id, cancellationToken))
+            {
+                if (media.IsDeleting)
+                {
+                    await UnmarkDeletionAsync(id);
+                }
+
+                throw new ConflictException(InUseMessage);
+            }
+
+            if (!media.IsDeleting)
+            {
+                media.IsDeleting = true;
+                media.DeletionRequestedAt = DateTime.UtcNow;
+
+                await SaveAsync(cancellationToken);
+            }
+
+            if (await IsUsedAsync(id, CancellationToken.None))
+            {
+                await UnmarkDeletionAsync(id);
+
+                throw new ConflictException(InUseMessage);
+            }
+
+            var storageKey = media.StorageKey;
+
+            await DeletePhysicalFileAsync(storageKey, cancellationToken);
+
+            var deleted = await _context.Media
+                .Where(m =>
+                    m.Id == id &&
+                    m.IsDeleting &&
+                    !m.BrandLogos.Any() &&
+                    !m.CategoryImages.Any() &&
+                    !m.ProductVariantImages.Any() &&
+                    !m.ProductImages.Any())
+                .ExecuteDeleteAsync(CancellationToken.None);
+
+            if (deleted == 0)
+            {
+                throw new ConflictException(
+                    "فایل حذف شد، اما حذف رکورد رسانه از پایگاه داده کامل نشد. عملیات حذف باید دوباره انجام شود.");
+            }
+        }
+
+        public async Task<MediaUploadDto> UploadAsync(
+            IFormFile image,
+            CancellationToken cancellationToken = default)
         {
             if (image == null || image.Length == 0)
             {
@@ -89,9 +166,14 @@ namespace Shop_API.Logics.Services.MediaServices
 
             var now = DateTime.UtcNow;
 
-            var storageFolder = string.Create(CultureInfo.InvariantCulture, $"media/{now.Year}/{now.Month:00}");
+            var storageFolder = string.Create(
+                CultureInfo.InvariantCulture,
+                $"media/{now.Year}/{now.Month:00}");
 
-            var saved = await _imageService.SaveAsync(image, storageFolder, cancellationToken);
+            var saved = await _imageService.SaveAsync(
+                image,
+                storageFolder,
+                cancellationToken);
 
             var media = new Media
             {
@@ -110,9 +192,25 @@ namespace Shop_API.Logics.Services.MediaServices
 
                 await _context.SaveChangesAsync(cancellationToken);
             }
-            catch
+            catch (Exception exception)
             {
-                await TryDeleteFileAsync(saved.StorageKey);
+                try
+                {
+                    await _imageService.DeleteAsync(
+                        saved.StorageKey,
+                        CancellationToken.None);
+                }
+                catch (Exception cleanupException)
+                {
+                    _logger.LogError(
+                        cleanupException,
+                        "پاک‌سازی فایل {StorageKey} پس از ناموفق بودن ثبت رسانه در پایگاه داده انجام نشد.",
+                        saved.StorageKey);
+                }
+
+                _logger.LogError(
+                    exception,
+                    "ثبت اطلاعات رسانه در پایگاه داده با خطا مواجه شد.");
 
                 throw;
             }
@@ -129,7 +227,11 @@ namespace Shop_API.Logics.Services.MediaServices
             };
         }
 
-        public async Task<PagedResult<MediaListDto>> GetPagedAsync(int page, int pageSize, string? search, CancellationToken cancellationToken = default)
+        public async Task<PagedResult<MediaListDto>> GetPagedAsync(
+            int page,
+            int pageSize,
+            string? search,
+            CancellationToken cancellationToken = default)
         {
             if (page < 1)
             {
@@ -138,7 +240,8 @@ namespace Shop_API.Logics.Services.MediaServices
 
             if (pageSize < 1 || pageSize > MaxPageSize)
             {
-                throw new ArgumentException($"تعداد آیتم‌های هر صفحه باید بین ۱ تا {MaxPageSize} باشد.");
+                throw new ArgumentException(
+                    $"تعداد آیتم‌های هر صفحه باید بین ۱ تا {MaxPageSize} باشد.");
             }
 
             var skip = (long)(page - 1) * pageSize;
@@ -174,7 +277,10 @@ namespace Shop_API.Logics.Services.MediaServices
                     Width = m.Width,
                     Height = m.Height,
                     CreatedAt = m.CreatedAt,
-                    IsUsed = m.BrandLogos.Any() || m.CategoryImages.Any() || m.ProductVariantImages.Any() || m.ProductImages.Any()
+                    IsUsed = m.BrandLogos.Any() ||
+                             m.CategoryImages.Any() ||
+                             m.ProductVariantImages.Any() ||
+                             m.ProductImages.Any()
                 })
                 .ToListAsync(cancellationToken);
 
@@ -187,7 +293,9 @@ namespace Shop_API.Logics.Services.MediaServices
             };
         }
 
-        public Task<MediaUploadDto?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
+        public Task<MediaUploadDto?> GetByIdAsync(
+            Guid id,
+            CancellationToken cancellationToken = default)
         {
             return _context.Media
                 .AsNoTracking()
@@ -205,7 +313,10 @@ namespace Shop_API.Logics.Services.MediaServices
                 .FirstOrDefaultAsync(cancellationToken);
         }
 
-        public async Task<(Stream Stream, string ContentType)?> OpenAsync(Guid id, bool thumbnail = false, CancellationToken cancellationToken = default)
+        public async Task<(Stream Stream, string ContentType)?> OpenAsync(
+            Guid id,
+            bool thumbnail = false,
+            CancellationToken cancellationToken = default)
         {
             var storageKey = await _context.Media
                 .AsNoTracking()
@@ -218,56 +329,25 @@ namespace Shop_API.Logics.Services.MediaServices
                 return null;
             }
 
-            return await _imageService.OpenAsync(storageKey, thumbnail, cancellationToken);
+            return await _imageService.OpenAsync(
+                storageKey,
+                thumbnail,
+                cancellationToken);
         }
 
-        public async Task DeleteAsync(Guid id, CancellationToken cancellationToken = default)
+        public async Task DeleteAsync(
+            Guid id,
+            CancellationToken cancellationToken = default)
         {
-            var media = await _context.Media.FirstOrDefaultAsync(m => m.Id == id, cancellationToken)
-                ?? throw new NotFoundException("تصویر مورد نظر یافت نشد.");
+            var mediaExists = await _context.Media
+                .AnyAsync(m => m.Id == id, cancellationToken);
 
-            if (await IsUsedAsync(id, cancellationToken))
+            if (!mediaExists)
             {
-                await UnmarkDeletionAsync(id);
-
-                throw new ConflictException(InUseMessage);
+                throw new NotFoundException("تصویر مورد نظر یافت نشد.");
             }
 
-            if (!media.IsDeleting)
-            {
-                media.IsDeleting = true;
-                media.DeletionRequestedAt = DateTime.UtcNow;
-
-                await SaveAsync(cancellationToken);
-            }
-
-            if (await IsUsedAsync(id, CancellationToken.None))
-            {
-                await UnmarkDeletionAsync(id);
-
-                throw new ConflictException(InUseMessage);
-            }
-
-            var storageKey = media.StorageKey;
-
-            _context.Media.Remove(media);
-
-            try
-            {
-                await _context.SaveChangesAsync(CancellationToken.None);
-            }
-            catch (DbUpdateConcurrencyException)
-            {
-                throw new ConflictException(ConcurrencyMessage);
-            }
-            catch (DbUpdateException)
-            {
-                await UnmarkDeletionAsync(id);
-
-                throw new ConflictException(InUseMessage);
-            }
-
-            await TryDeleteFileAsync(storageKey);
+            await DeleteUnusedMediaAsync(id, cancellationToken);
         }
 
         public async Task DeleteIfUnusedAsync(IEnumerable<Guid> mediaIds)
@@ -276,28 +356,26 @@ namespace Shop_API.Logics.Services.MediaServices
             {
                 try
                 {
-                    var storageKey = await _context.Media
-                        .AsNoTracking()
-                        .Where(m => m.Id == id && !m.BrandLogos.Any() && !m.CategoryImages.Any() && !m.ProductVariantImages.Any() && !m.ProductImages.Any())
-                        .Select(m => m.StorageKey)
-                        .FirstOrDefaultAsync(CancellationToken.None);
-
-                    if (storageKey == null)
-                    {
-                        continue;
-                    }
-
-                    var deleted = await _context.Media
-                        .Where(m => m.Id == id && !m.BrandLogos.Any() && !m.CategoryImages.Any() && !m.ProductVariantImages.Any() && !m.ProductImages.Any())
-                        .ExecuteDeleteAsync(CancellationToken.None);
-
-                    if (deleted > 0)
-                    {
-                        await TryDeleteFileAsync(storageKey);
-                    }
+                    await DeleteUnusedMediaAsync(
+                        id,
+                        CancellationToken.None);
                 }
-                catch
+                catch (NotFoundException)
                 {
+                }
+                catch (ConflictException exception)
+                {
+                    _logger.LogWarning(
+                        exception,
+                        "حذف رسانه {MediaId} انجام نشد.",
+                        id);
+                }
+                catch (Exception exception)
+                {
+                    _logger.LogError(
+                        exception,
+                        "پاک‌سازی رسانه {MediaId} با خطا مواجه شد.",
+                        id);
                 }
             }
         }
