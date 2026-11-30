@@ -8,6 +8,8 @@
 
         public string Slug { get; set; } = null!;
 
+        public string? Description { get; set; }
+
         public int? BrandId { get; set; }
 
         public string? BrandName { get; set; }

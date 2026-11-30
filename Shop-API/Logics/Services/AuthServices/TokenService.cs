@@ -25,7 +25,7 @@ namespace Shop_API.Logics.Services.AuthServices
                 SecurityAlgorithms.HmacSha256);
         }
 
-        public (string Token, DateTime ExpiresAt) CreateAccessToken(int userId)
+        public (string Token, DateTime ExpiresAt) CreateAccessToken(int userId, Guid sessionId)
         {
             var expiresAt = DateTime.UtcNow.AddMinutes(_options.AccessTokenMinutes);
 
@@ -36,6 +36,7 @@ namespace Shop_API.Logics.Services.AuthServices
                 Subject = new ClaimsIdentity(new[]
                 {
                     new Claim("sub", userId.ToString(System.Globalization.CultureInfo.InvariantCulture)),
+                    new Claim("sid", sessionId.ToString("N")),
                     new Claim("jti", Guid.NewGuid().ToString("N"))
                 }),
                 Expires = expiresAt,

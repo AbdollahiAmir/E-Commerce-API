@@ -32,5 +32,7 @@ namespace Shop_API.Models.MediaModels
         public ICollection<Category> CategoryImages { get; set; } = new List<Category>();
 
         public ICollection<ProductVariantImage> ProductVariantImages { get; set; } = new List<ProductVariantImage>();
+
+        public ICollection<ProductImage> ProductImages { get; set; } = new List<ProductImage>();
     }
 }

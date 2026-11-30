@@ -13,6 +13,8 @@ namespace Shop_API.Logics.IServices.IProductServices
 
         Task<VariantDto> EditAsync(int id, EditVariantDto dto, CancellationToken cancellationToken = default);
 
+        Task<VariantDto> AdjustStockAsync(int id, int delta, CancellationToken cancellationToken = default);
+
         Task DeleteAsync(int id, CancellationToken cancellationToken = default);
     }
 }

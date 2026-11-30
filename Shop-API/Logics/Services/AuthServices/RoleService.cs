@@ -122,6 +122,14 @@ namespace Shop_API.Logics.Services.AuthServices
             }
         }
 
+        private async Task EnsureNotOwnRoleAsync(int actorId, int roleId, CancellationToken cancellationToken)
+        {
+            if (await _context.UserRoles.AnyAsync(ur => ur.UserId == actorId && ur.RoleId == roleId, cancellationToken))
+            {
+                throw new ForbiddenException("شما نمی‌توانید نقشی را که به خودتان اختصاص دارد تغییر دهید یا حذف کنید.");
+            }
+        }
+
         private async Task SaveAsync(CancellationToken cancellationToken)
         {
             try
@@ -154,7 +162,7 @@ namespace Shop_API.Logics.Services.AuthServices
             }
         }
 
-        private async Task<RoleDto?> LoadRoleAsync(UserAccess actor, int id, CancellationToken cancellationToken)
+        private async Task<RoleDto?> LoadRoleAsync(UserAccess actor, int actorId, int id, CancellationToken cancellationToken)
         {
             var role = await _context.Roles
                 .AsNoTracking()
@@ -179,7 +187,8 @@ namespace Shop_API.Logics.Services.AuthServices
 
             if (role != null)
             {
-                role.CanManage = !role.IsSystem && role.Level < actor.Level;
+                role.CanManage = !role.IsSystem && role.Level < actor.Level
+                    && !await _context.UserRoles.AnyAsync(ur => ur.UserId == actorId && ur.RoleId == id, cancellationToken);
             }
 
             return role;
@@ -254,7 +263,7 @@ namespace Shop_API.Logics.Services.AuthServices
 
             await transaction.CommitAsync(cancellationToken);
 
-            return (await LoadRoleAsync(actor, role.Id, cancellationToken))!;
+            return (await LoadRoleAsync(actor, actorId, role.Id, cancellationToken))!;
         }
 
         public async Task<IReadOnlyList<RoleListDto>> GetAllAsync(int actorId, CancellationToken cancellationToken = default)
@@ -278,9 +287,14 @@ namespace Shop_API.Logics.Services.AuthServices
                 })
                 .ToListAsync(cancellationToken);
 
+            var ownRoleIds = await _context.UserRoles
+                .Where(ur => ur.UserId == actorId)
+                .Select(ur => ur.RoleId)
+                .ToListAsync(cancellationToken);
+
             foreach (var role in roles)
             {
-                role.CanManage = !role.IsSystem && role.Level < actor.Level;
+                role.CanManage = !role.IsSystem && role.Level < actor.Level && !ownRoleIds.Contains(role.Id);
             }
 
             return roles;
@@ -290,7 +304,7 @@ namespace Shop_API.Logics.Services.AuthServices
         {
             var actor = await GetActorAsync(actorId, cancellationToken);
 
-            return await LoadRoleAsync(actor, id, cancellationToken);
+            return await LoadRoleAsync(actor, actorId, id, cancellationToken);
         }
 
         public async Task<RoleDto> EditAsync(int actorId, int id, EditRoleDto dto, CancellationToken cancellationToken = default)
@@ -304,6 +318,8 @@ namespace Shop_API.Logics.Services.AuthServices
             var role = await _context.Roles.FirstAsync(r => r.Id == id, cancellationToken);
 
             EnsureManageable(actor, role);
+
+            await EnsureNotOwnRoleAsync(actorId, id, cancellationToken);
 
             var changed = false;
 
@@ -390,7 +406,7 @@ namespace Shop_API.Logics.Services.AuthServices
                 _userAccessService.InvalidateAll();
             }
 
-            return (await LoadRoleAsync(actor, id, cancellationToken))!;
+            return (await LoadRoleAsync(actor, actorId, id, cancellationToken))!;
         }
 
         public async Task DeleteAsync(int actorId, int id, CancellationToken cancellationToken = default)
@@ -404,6 +420,8 @@ namespace Shop_API.Logics.Services.AuthServices
             var role = await _context.Roles.FirstAsync(r => r.Id == id, cancellationToken);
 
             EnsureManageable(actor, role);
+
+            await EnsureNotOwnRoleAsync(actorId, id, cancellationToken);
 
             var userCount = await _context.UserRoles.CountAsync(ur => ur.RoleId == id, cancellationToken);
 

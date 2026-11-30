@@ -20,6 +20,9 @@ namespace Shop_API.Data.Configuration.ProductConfigurations
                 .IsRequired()
                 .HasMaxLength(250);
 
+            builder.Property(p => p.Description)
+                .HasMaxLength(2000);
+
             builder.Property(p => p.IsActive)
                 .IsRequired()
                 .HasDefaultValue(false);

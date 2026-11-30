@@ -56,6 +56,15 @@ namespace Shop_API.Controllers.ProductControllers
             return Ok(result);
         }
 
+        [HttpPost("{id:int}/stock")]
+        [HasPermission(Permissions.Variants.Edit)]
+        public async Task<ActionResult<VariantDto>> AdjustStock(int id, [FromBody] AdjustStockDto request, CancellationToken cancellationToken)
+        {
+            var result = await _variantService.AdjustStockAsync(id, request.Delta, cancellationToken);
+
+            return Ok(result);
+        }
+
         [HttpDelete("{id:int}")]
         [HasPermission(Permissions.Variants.Delete)]
         public async Task<IActionResult> Delete(int id, CancellationToken cancellationToken)

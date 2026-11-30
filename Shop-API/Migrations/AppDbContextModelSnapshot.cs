@@ -307,6 +307,9 @@ namespace Shop_API.Migrations
                     b.Property<DateTime?>("RevokedAt")
                         .HasColumnType("datetime2");
 
+                    b.Property<Guid>("SessionId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<byte[]>("TokenHash")
                         .IsRequired()
                         .HasMaxLength(32)
@@ -318,6 +321,8 @@ namespace Shop_API.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("ExpiresAt");
+
+                    b.HasIndex("SessionId");
 
                     b.HasIndex("TokenHash")
                         .IsUnique();
@@ -511,6 +516,10 @@ namespace Shop_API.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
 
+                    b.Property<string>("Description")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
                     b.Property<bool>("IsActive")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("bit")
@@ -593,6 +602,60 @@ namespace Shop_API.Migrations
                     b.ToTable("ProductAttributes", (string)null);
                 });
 
+            modelBuilder.Entity("Shop_API.Models.ProductModels.ProductImage", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("AltText")
+                        .HasMaxLength(250)
+                        .HasColumnType("nvarchar(250)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("DisplayOrder")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(0);
+
+                    b.Property<bool>("IsMain")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
+                    b.Property<Guid>("MediaId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("ProductId")
+                        .HasColumnType("int");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("MediaId");
+
+                    b.HasIndex("ProductId", "IsMain")
+                        .IsUnique()
+                        .HasFilter("[IsMain] = 1");
+
+                    b.HasIndex("ProductId", "MediaId")
+                        .IsUnique();
+
+                    b.ToTable("ProductImages", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_ProductImages_DisplayOrder", "[DisplayOrder] >= 0");
+                        });
+                });
+
             modelBuilder.Entity("Shop_API.Models.ProductModels.ProductVariant", b =>
                 {
                     b.Property<int>("Id")
@@ -643,6 +706,16 @@ namespace Shop_API.Migrations
 
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("datetime2");
+
+                    b.Property<bool>("UseProductDescription")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
+                    b.Property<bool>("UseProductImages")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
 
                     b.HasKey("Id");
 
@@ -858,6 +931,25 @@ namespace Shop_API.Migrations
                     b.Navigation("Brand");
                 });
 
+            modelBuilder.Entity("Shop_API.Models.ProductModels.ProductImage", b =>
+                {
+                    b.HasOne("Shop_API.Models.MediaModels.Media", "Media")
+                        .WithMany("ProductImages")
+                        .HasForeignKey("MediaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Shop_API.Models.ProductModels.Product", "Product")
+                        .WithMany("Images")
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Media");
+
+                    b.Navigation("Product");
+                });
+
             modelBuilder.Entity("Shop_API.Models.ProductModels.ProductVariant", b =>
                 {
                     b.HasOne("Shop_API.Models.ProductModels.Product", "Product")
@@ -918,6 +1010,8 @@ namespace Shop_API.Migrations
 
                     b.Navigation("CategoryImages");
 
+                    b.Navigation("ProductImages");
+
                     b.Navigation("ProductVariantImages");
                 });
 
@@ -933,6 +1027,8 @@ namespace Shop_API.Migrations
 
             modelBuilder.Entity("Shop_API.Models.ProductModels.Product", b =>
                 {
+                    b.Navigation("Images");
+
                     b.Navigation("Variants");
                 });
 

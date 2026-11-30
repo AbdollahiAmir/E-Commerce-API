@@ -6,11 +6,13 @@
 
         public int UserId { get; set; }
 
+        public Guid SessionId { get; set; }
+
         public byte[] TokenHash { get; set; } = null!;
 
         public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
-        public DateTime ExpiresAt {  get; set; }
+        public DateTime ExpiresAt { get; set; }
 
         public DateTime? RevokedAt { get; set; }
 

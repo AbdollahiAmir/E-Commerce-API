@@ -1,5 +1,6 @@
 ﻿using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using Shop_API.Data;
 using Shop_API.DTOs.CategoryDTOs;
 using Shop_API.DTOs.MediaDTOs;
@@ -125,6 +126,30 @@ namespace Shop_API.Logics.Services.ProductServices
             }
         }
 
+        // Serializes every change of a category's parent. Without it two requests can each pass
+        // validation against the old tree and together create a cycle. Released with the transaction.
+        private async Task<IDbContextTransaction> BeginTreeChangeAsync(CancellationToken cancellationToken)
+        {
+            var transaction = await _context.Database.BeginTransactionAsync(cancellationToken);
+
+            try
+            {
+                await _context.Database.ExecuteSqlRawAsync(
+                    "DECLARE @result int; " +
+                    "EXEC @result = sp_getapplock @Resource = N'category-tree', @LockMode = N'Exclusive', @LockOwner = N'Transaction', @LockTimeout = 10000; " +
+                    "IF @result < 0 THROW 50001, N'category-tree lock failed', 1;",
+                    cancellationToken);
+            }
+            catch (SqlException exception) when (exception.Number == 50001)
+            {
+                await transaction.DisposeAsync();
+
+                throw new ConflictException("درخت دسته‌بندی در حال تغییر است. لطفاً دوباره تلاش کنید.");
+            }
+
+            return transaction;
+        }
+
         private async Task SaveAsync(string foreignKeyConflictMessage, CancellationToken cancellationToken)
         {
             try
@@ -159,6 +184,8 @@ namespace Shop_API.Logics.Services.ProductServices
                 await EnsureMediaAvailableAsync(dto.ImageMediaId.Value, cancellationToken);
             }
 
+            await using var transaction = dto.ParentCategoryId.HasValue ? await BeginTreeChangeAsync(cancellationToken) : null;
+
             if (dto.ParentCategoryId.HasValue)
             {
                 await EnsureParentValidAsync(null, dto.ParentCategoryId.Value, cancellationToken);
@@ -180,6 +207,11 @@ namespace Shop_API.Logics.Services.ProductServices
             _context.Categories.Add(category);
 
             await SaveAsync(ReferenceDeletedMessage, cancellationToken);
+
+            if (transaction != null)
+            {
+                await transaction.CommitAsync(cancellationToken);
+            }
 
             return Map(category, await GetBreadcrumbAsync(category.Id, cancellationToken));
         }
@@ -283,6 +315,9 @@ namespace Shop_API.Logics.Services.ProductServices
 
         public async Task<CategoryDto> EditAsync(int id, EditCategoryDto dto, CancellationToken cancellationToken = default)
         {
+            // The lock is taken before anything is read.
+            await using var transaction = dto.ParentCategoryId.HasValue || dto.RemoveParent ? await BeginTreeChangeAsync(cancellationToken) : null;
+
             var category = await _context.Categories.FirstOrDefaultAsync(c => c.Id == id, cancellationToken) ?? throw new NotFoundException("دسته‌بندی مورد نظر یافت نشد.");
 
             if (dto.ImageMediaId.HasValue && dto.RemoveImage)
@@ -384,6 +419,11 @@ namespace Shop_API.Logics.Services.ProductServices
                 category.UpdatedAt = DateTime.UtcNow;
 
                 await SaveAsync(ReferenceDeletedMessage, cancellationToken);
+
+                if (transaction != null)
+                {
+                    await transaction.CommitAsync(cancellationToken);
+                }
 
                 if (previousImageMediaId.HasValue && previousImageMediaId != category.ImageMediaId)
                 {

@@ -56,7 +56,7 @@ namespace Shop_API.Logics.Services.MediaServices
 
         private Task<bool> IsUsedAsync(Guid id, CancellationToken cancellationToken)
         {
-            return _context.Media.AnyAsync(m => m.Id == id && (m.BrandLogos.Any() || m.CategoryImages.Any() || m.ProductVariantImages.Any()), cancellationToken);
+            return _context.Media.AnyAsync(m => m.Id == id && (m.BrandLogos.Any() || m.CategoryImages.Any() || m.ProductVariantImages.Any() || m.ProductImages.Any()), cancellationToken);
         }
 
         private Task UnmarkDeletionAsync(Guid id)
@@ -174,7 +174,7 @@ namespace Shop_API.Logics.Services.MediaServices
                     Width = m.Width,
                     Height = m.Height,
                     CreatedAt = m.CreatedAt,
-                    IsUsed = m.BrandLogos.Any() || m.CategoryImages.Any() || m.ProductVariantImages.Any()
+                    IsUsed = m.BrandLogos.Any() || m.CategoryImages.Any() || m.ProductVariantImages.Any() || m.ProductImages.Any()
                 })
                 .ToListAsync(cancellationToken);
 
@@ -278,7 +278,7 @@ namespace Shop_API.Logics.Services.MediaServices
                 {
                     var storageKey = await _context.Media
                         .AsNoTracking()
-                        .Where(m => m.Id == id && !m.BrandLogos.Any() && !m.CategoryImages.Any() && !m.ProductVariantImages.Any())
+                        .Where(m => m.Id == id && !m.BrandLogos.Any() && !m.CategoryImages.Any() && !m.ProductVariantImages.Any() && !m.ProductImages.Any())
                         .Select(m => m.StorageKey)
                         .FirstOrDefaultAsync(CancellationToken.None);
 
@@ -288,7 +288,7 @@ namespace Shop_API.Logics.Services.MediaServices
                     }
 
                     var deleted = await _context.Media
-                        .Where(m => m.Id == id && !m.BrandLogos.Any() && !m.CategoryImages.Any() && !m.ProductVariantImages.Any())
+                        .Where(m => m.Id == id && !m.BrandLogos.Any() && !m.CategoryImages.Any() && !m.ProductVariantImages.Any() && !m.ProductImages.Any())
                         .ExecuteDeleteAsync(CancellationToken.None);
 
                     if (deleted > 0)

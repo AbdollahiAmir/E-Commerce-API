@@ -99,6 +99,16 @@ namespace Shop_API.Logics.Services.ProductServices
                 ?? throw new NotFoundException("تصویر مورد نظر برای این نوع محصول یافت نشد.");
         }
 
+        private async Task EnsureOwnImagesAsync(int variantId, CancellationToken cancellationToken)
+        {
+            var inherits = await _context.ProductVariants.AnyAsync(v => v.Id == variantId && v.UseProductImages, cancellationToken);
+
+            if (inherits)
+            {
+                throw new ConflictException("این نوع محصول از تصاویر محصول استفاده می‌کند. برای مدیریت تصاویر اختصاصی، ابتدا ارث‌بری تصاویر را غیرفعال کنید.");
+            }
+        }
+
         public async Task<VariantImageDto> AddAsync(int variantId, AddVariantImageDto dto, CancellationToken cancellationToken = default)
         {
             var displayOrder = dto.DisplayOrder.HasValue ? ValidateDisplayOrder(dto.DisplayOrder.Value) : (int?)null;
@@ -106,6 +116,8 @@ namespace Shop_API.Logics.Services.ProductServices
             await using var transaction = await _context.Database.BeginTransactionAsync(cancellationToken);
 
             await LockVariantAsync(variantId, cancellationToken);
+
+            await EnsureOwnImagesAsync(variantId, cancellationToken);
 
             var mediaAvailable = await _context.Media.AnyAsync(m => m.Id == dto.MediaId && !m.IsDeleting, cancellationToken);
 
@@ -162,11 +174,32 @@ namespace Shop_API.Logics.Services.ProductServices
 
         public async Task<IReadOnlyList<VariantImageDto>> GetAllAsync(int variantId, CancellationToken cancellationToken = default)
         {
-            var variantExists = await _context.ProductVariants.AnyAsync(v => v.Id == variantId, cancellationToken);
+            var variant = await _context.ProductVariants
+                .AsNoTracking()
+                .Where(v => v.Id == variantId)
+                .Select(v => new { v.ProductId, v.UseProductImages })
+                .FirstOrDefaultAsync(cancellationToken)
+                ?? throw new NotFoundException("نوع محصول مورد نظر یافت نشد.");
 
-            if (!variantExists)
+            if (variant.UseProductImages)
             {
-                throw new NotFoundException("نوع محصول مورد نظر یافت نشد.");
+                return await _context.ProductImages
+                    .AsNoTracking()
+                    .Where(i => i.ProductId == variant.ProductId)
+                    .OrderBy(i => i.DisplayOrder)
+                    .ThenBy(i => i.Id)
+                    .Select(i => new VariantImageDto
+                    {
+                        Id = i.Id,
+                        VariantId = variantId,
+                        MediaId = i.MediaId,
+                        AltText = i.AltText,
+                        DisplayOrder = i.DisplayOrder,
+                        IsMain = i.IsMain,
+                        CreatedAt = i.CreatedAt,
+                        Inherited = true
+                    })
+                    .ToListAsync(cancellationToken);
             }
 
             return await _context.ProductVariantImages
@@ -192,6 +225,8 @@ namespace Shop_API.Logics.Services.ProductServices
             await using var transaction = await _context.Database.BeginTransactionAsync(cancellationToken);
 
             await LockVariantAsync(variantId, cancellationToken);
+
+            await EnsureOwnImagesAsync(variantId, cancellationToken);
 
             var image = await GetImageAsync(variantId, imageId, cancellationToken);
 
@@ -253,6 +288,8 @@ namespace Shop_API.Logics.Services.ProductServices
             await using var transaction = await _context.Database.BeginTransactionAsync(cancellationToken);
 
             await LockVariantAsync(variantId, cancellationToken);
+
+            await EnsureOwnImagesAsync(variantId, cancellationToken);
 
             var image = await GetImageAsync(variantId, imageId, cancellationToken);
 

@@ -8,6 +8,8 @@
 
         public string Slug { get; set; } = string.Empty;
 
+        public string? Description { get; set; }
+
         public bool IsActive { get; set; } = false;
 
         public int? BrandId { get; set; }
@@ -23,5 +25,7 @@
         public ICollection<Category> Categories { get; set; } = new List<Category>();
 
         public ICollection<ProductVariant> Variants { get; set; } = new List<ProductVariant>();
+
+        public ICollection<ProductImage> Images { get; set; } = new List<ProductImage>();
     }
 }

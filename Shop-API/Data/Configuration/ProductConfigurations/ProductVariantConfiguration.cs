@@ -28,6 +28,14 @@ namespace Shop_API.Data.Configuration.ProductConfigurations
             builder.Property(v => v.Description)
                 .HasMaxLength(2000);
 
+            builder.Property(v => v.UseProductDescription)
+                .IsRequired()
+                .HasDefaultValue(false);
+
+            builder.Property(v => v.UseProductImages)
+                .IsRequired()
+                .HasDefaultValue(false);
+
             builder.Property(v => v.Price)
                 .HasPrecision(18, 2)
                 .IsRequired();

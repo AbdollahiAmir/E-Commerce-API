@@ -57,14 +57,39 @@ namespace Shop_API.Logics.Services.ProductServices
             return categories;
         }
 
-        private async Task EnsureBrandExistsAsync(int brandId, CancellationToken cancellationToken)
+        private async Task EnsureBrandAssignableAsync(int brandId, CancellationToken cancellationToken)
         {
-            var exists = await _context.Brands.AnyAsync(b => b.Id == brandId, cancellationToken);
+            var isActive = await _context.Brands
+                .Where(b => b.Id == brandId)
+                .Select(b => (bool?)b.IsActive)
+                .FirstOrDefaultAsync(cancellationToken);
 
-            if (!exists)
+            if (isActive == null)
             {
                 throw new ArgumentException("برند انتخاب‌شده یافت نشد.");
             }
+
+            if (!isActive.Value)
+            {
+                throw new ArgumentException("برند انتخاب‌شده غیرفعال است.");
+            }
+        }
+
+        private static void EnsureCategoriesActive(IEnumerable<Category> categories)
+        {
+            var inactive = categories.FirstOrDefault(c => !c.IsActive);
+
+            if (inactive != null)
+            {
+                throw new ArgumentException($"دسته‌بندی «{inactive.Name}» غیرفعال است.");
+            }
+        }
+
+        private static string? NormalizeDescription(string? description)
+        {
+            var value = description?.Trim();
+
+            return string.IsNullOrEmpty(value) ? null : value;
         }
 
         private async Task SaveAsync(string foreignKeyConflictMessage, CancellationToken cancellationToken)
@@ -101,11 +126,18 @@ namespace Shop_API.Logics.Services.ProductServices
                 throw new ArgumentException("نام محصول الزامی است.");
             }
 
+            if (dto.IsActive)
+            {
+                throw new ArgumentException("محصول جدید هنوز نوع فعالی ندارد. ابتدا آن را غیرفعال بسازید و پس از افزودن نوع فعال، فعالش کنید.");
+            }
+
             var categories = await LoadCategoriesAsync((dto.CategoryIds ?? []).Distinct().ToList(), cancellationToken);
+
+            EnsureCategoriesActive(categories);
 
             if (dto.BrandId.HasValue)
             {
-                await EnsureBrandExistsAsync(dto.BrandId.Value, cancellationToken);
+                await EnsureBrandAssignableAsync(dto.BrandId.Value, cancellationToken);
             }
 
             var slug = await SlugHelper.GenerateUniqueAsync(dto.Slug, name, candidate => _context.Products.AnyAsync(p => p.Slug == candidate, cancellationToken), SlugMaxLength);
@@ -114,6 +146,7 @@ namespace Shop_API.Logics.Services.ProductServices
             {
                 Name = name,
                 Slug = slug,
+                Description = NormalizeDescription(dto.Description),
                 BrandId = dto.BrandId,
                 IsActive = dto.IsActive,
                 CreatedAt = DateTime.UtcNow
@@ -215,6 +248,7 @@ namespace Shop_API.Logics.Services.ProductServices
                 Id = p.Id,
                 Name = p.Name,
                 Slug = p.Slug,
+                Description = p.Description,
                 BrandId = p.BrandId,
                 BrandName = p.Brand != null ? p.Brand.Name : null,
                 Categories = p.Categories.OrderBy(c => c.Name).Select(c => new ProductCategoryDto
@@ -232,6 +266,10 @@ namespace Shop_API.Logics.Services.ProductServices
 
         public async Task<ProductDto> EditAsync(int id, EditProductDto dto, CancellationToken cancellationToken = default)
         {
+            await using var transaction = await _context.Database.BeginTransactionAsync(cancellationToken);
+
+            await _context.LockProductAsync(id, cancellationToken);
+
             var product = await _context.Products.Include(p => p.Categories).FirstOrDefaultAsync(p => p.Id == id, cancellationToken) ?? throw new NotFoundException("محصول مورد نظر یافت نشد.");
 
             if (dto.BrandId.HasValue && dto.RemoveBrand)
@@ -270,6 +308,18 @@ namespace Shop_API.Logics.Services.ProductServices
                 }
             }
 
+            if (dto.Description != null)
+            {
+                var description = NormalizeDescription(dto.Description);
+
+                if (description != product.Description)
+                {
+                    product.Description = description;
+
+                    changed = true;
+                }
+            }
+
             if (dto.RemoveBrand && product.BrandId != null)
             {
                 product.BrandId = null;
@@ -279,7 +329,7 @@ namespace Shop_API.Logics.Services.ProductServices
 
             if (dto.BrandId.HasValue && dto.BrandId != product.BrandId)
             {
-                await EnsureBrandExistsAsync(dto.BrandId.Value, cancellationToken);
+                await EnsureBrandAssignableAsync(dto.BrandId.Value, cancellationToken);
 
                 product.BrandId = dto.BrandId;
 
@@ -296,6 +346,8 @@ namespace Shop_API.Logics.Services.ProductServices
 
                 if (!currentIds.SetEquals(ids))
                 {
+                    EnsureCategoriesActive(categories.Where(c => !currentIds.Contains(c.Id)));
+
                     foreach (var removed in product.Categories.Where(c => !ids.Contains(c.Id)).ToList())
                     {
                         product.Categories.Remove(removed);
@@ -312,6 +364,11 @@ namespace Shop_API.Logics.Services.ProductServices
 
             if (dto.IsActive.HasValue && dto.IsActive.Value != product.IsActive)
             {
+                if (dto.IsActive.Value && !await _context.ProductVariants.AnyAsync(v => v.ProductId == id && v.IsActive, cancellationToken))
+                {
+                    throw new ConflictException("محصول بدون نوع فعال قابل فعال‌سازی نیست.");
+                }
+
                 product.IsActive = dto.IsActive.Value;
 
                 changed = true;
@@ -322,6 +379,8 @@ namespace Shop_API.Logics.Services.ProductServices
                 product.UpdatedAt = DateTime.UtcNow;
 
                 await SaveAsync(ReferenceDeletedMessage, cancellationToken);
+
+                await transaction.CommitAsync(cancellationToken);
             }
 
             return await GetRequiredDtoAsync(product.Id, cancellationToken);
@@ -337,6 +396,12 @@ namespace Shop_API.Logics.Services.ProductServices
                 .Select(i => i.MediaId)
                 .Distinct()
                 .ToListAsync(cancellationToken);
+
+            mediaIds.AddRange(await _context.ProductImages
+                .AsNoTracking()
+                .Where(i => i.ProductId == id)
+                .Select(i => i.MediaId)
+                .ToListAsync(cancellationToken));
 
             _context.Products.Remove(product);
 

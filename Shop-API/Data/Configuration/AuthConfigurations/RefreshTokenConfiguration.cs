@@ -27,6 +27,8 @@ namespace Shop_API.Data.Configuration.AuthConfigurations
 
             builder.HasIndex(t => t.UserId);
 
+            builder.HasIndex(t => t.SessionId);
+
             builder.HasIndex(t => t.ExpiresAt);
 
             builder.HasOne(t => t.User)

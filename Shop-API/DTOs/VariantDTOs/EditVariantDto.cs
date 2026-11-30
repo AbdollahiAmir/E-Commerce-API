@@ -11,6 +11,10 @@ namespace Shop_API.DTOs.VariantDTOs
         [StringLength(2000, ErrorMessage = "توضیحات نباید بیشتر از ۲۰۰۰ کاراکتر باشد.")]
         public string? Description { get; set; }
 
+        public bool? UseProductDescription { get; set; }
+
+        public bool? UseProductImages { get; set; }
+
         [Range(0d, 1000000000000d, ErrorMessage = "قیمت باید بین صفر و یک تریلیون باشد.")]
         public decimal? Price { get; set; }
 

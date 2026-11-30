@@ -1,6 +1,7 @@
 ﻿using Microsoft.AspNetCore.Identity;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
+using Shop_API.Constants;
 using Shop_API.Data;
 using Shop_API.DTOs.MediaDTOs;
 using Shop_API.DTOs.UserDTOs;
@@ -350,6 +351,19 @@ namespace Shop_API.Logics.Services.AuthServices
             var toAdd = roleIds.Except(current).ToList();
 
             var toRemove = current.Except(roleIds).ToList();
+
+            var changedRoleIds = toAdd.Concat(toRemove).ToList();
+
+            var affectedPermissions = await _context.RoleClaims
+                .Where(c => changedRoleIds.Contains(c.RoleId) && c.ClaimType == Permissions.ClaimType)
+                .Select(c => c.ClaimValue!)
+                .Distinct()
+                .ToListAsync(cancellationToken);
+
+            if (affectedPermissions.Any(p => !actor.Permissions.Contains(p)))
+            {
+                throw new ForbiddenException("شما نمی‌توانید نقشی را اضافه یا حذف کنید که مجوزهایی فراتر از مجوزهای شما دارد.");
+            }
 
             if (toRemove.Count > 0)
             {

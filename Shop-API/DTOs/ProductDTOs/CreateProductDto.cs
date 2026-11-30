@@ -11,6 +11,9 @@ namespace Shop_API.DTOs.ProductDTOs
         [StringLength(250, ErrorMessage = "نشانی (Slug) نباید بیشتر از ۲۵۰ کاراکتر باشد.")]
         public string? Slug { get; set; }
 
+        [StringLength(2000, ErrorMessage = "توضیحات نباید بیشتر از ۲۰۰۰ کاراکتر باشد.")]
+        public string? Description { get; set; }
+
         [Range(1, int.MaxValue, ErrorMessage = "شناسه‌ی برند معتبر نیست.")]
         public int? BrandId { get; set; }
 

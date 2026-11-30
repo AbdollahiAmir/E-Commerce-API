@@ -2,6 +2,7 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using Shop_API.Constants;
 using Shop_API.Data;
 using Shop_API.DTOs.AuthDTOs;
@@ -27,23 +28,26 @@ namespace Shop_API.Logics.Services.AuthServices
         private readonly AppDbContext _context;
         private readonly UserManager<ApplicationUser> _userManager;
         private readonly ITokenService _tokenService;
+        private readonly LockoutOptions _lockout;
 
-        public AuthService(AppDbContext context, UserManager<ApplicationUser> userManager, ITokenService tokenService)
+        public AuthService(AppDbContext context, UserManager<ApplicationUser> userManager, ITokenService tokenService, IOptions<IdentityOptions> identityOptions)
         {
+            _lockout = identityOptions.Value.Lockout;
             _context = context;
             _userManager = userManager;
             _tokenService = tokenService;
         }
 
-        private (RefreshToken Entity, AuthResponseDto Response) BuildSession(int userId)
+        private (RefreshToken Entity, AuthResponseDto Response) BuildSession(int userId, Guid sessionId)
         {
-            var access = _tokenService.CreateAccessToken(userId);
+            var access = _tokenService.CreateAccessToken(userId, sessionId);
 
             var refresh = _tokenService.CreateRefreshToken();
 
             var entity = new RefreshToken
             {
                 UserId = userId,
+                SessionId = sessionId,
                 TokenHash = refresh.Hash,
                 ExpiresAt = refresh.ExpiresAt
             };
@@ -90,6 +94,25 @@ namespace Shop_API.Logics.Services.AuthServices
                 .ExecuteUpdateAsync(setters => setters.SetProperty(t => t.RevokedAt, now), cancellationToken);
         }
 
+        // Atomic updates, so parallel wrong-password requests are all counted.
+        // CancellationToken.None: a client that disconnects must not skip the count.
+        private async Task RegisterFailedAttemptAsync(int userId)
+        {
+            await _context.Users
+                .Where(u => u.Id == userId && u.LockoutEnabled)
+                .ExecuteUpdateAsync(setters => setters.SetProperty(u => u.AccessFailedCount, u => u.AccessFailedCount + 1), CancellationToken.None);
+
+            var maxAttempts = _lockout.MaxFailedAccessAttempts;
+
+            DateTimeOffset? lockoutEnd = DateTimeOffset.UtcNow.Add(_lockout.DefaultLockoutTimeSpan);
+
+            await _context.Users
+                .Where(u => u.Id == userId && u.LockoutEnabled && u.AccessFailedCount >= maxAttempts)
+                .ExecuteUpdateAsync(setters => setters
+                    .SetProperty(u => u.LockoutEnd, lockoutEnd)
+                    .SetProperty(u => u.AccessFailedCount, 0), CancellationToken.None);
+        }
+
         public async Task<AuthResponseDto> RegisterAsync(RegisterDto dto, CancellationToken cancellationToken = default)
         {
             if (!PhoneNumberHelper.TryNormalize(dto.PhoneNumber, out var phone))
@@ -134,7 +157,7 @@ namespace Shop_API.Logics.Services.AuthServices
                 ThrowIdentityErrors(result);
             }
 
-            var (entity, response) = BuildSession(user.Id);
+            var (entity, response) = BuildSession(user.Id, Guid.NewGuid());
 
             _context.RefreshTokens.Add(entity);
 
@@ -167,7 +190,7 @@ namespace Shop_API.Logics.Services.AuthServices
 
             if (!passwordValid)
             {
-                await _userManager.AccessFailedAsync(user);
+                await RegisterFailedAttemptAsync(user.Id);
 
                 throw new UnauthorizedException(InvalidCredentialsMessage);
             }
@@ -182,7 +205,7 @@ namespace Shop_API.Logics.Services.AuthServices
                 await _userManager.ResetAccessFailedCountAsync(user);
             }
 
-            var (entity, response) = BuildSession(user.Id);
+            var (entity, response) = BuildSession(user.Id, Guid.NewGuid());
 
             _context.RefreshTokens.Add(entity);
 
@@ -204,6 +227,8 @@ namespace Shop_API.Logics.Services.AuthServices
                 {
                     t.Id,
                     t.UserId,
+                    t.SessionId,
+                    t.ReplacedByTokenId,
                     t.ExpiresAt,
                     t.RevokedAt,
                     t.User.IsActive
@@ -217,7 +242,9 @@ namespace Shop_API.Logics.Services.AuthServices
 
             if (stored.RevokedAt.HasValue)
             {
-                if (stored.RevokedAt.Value < now.AddSeconds(-RefreshReuseGraceSeconds))
+                // Only a rotated token that comes back is a sign of theft. A token revoked by
+                // logout, password change or deactivation is simply rejected.
+                if (stored.ReplacedByTokenId.HasValue && stored.RevokedAt.Value < now.AddSeconds(-RefreshReuseGraceSeconds))
                 {
                     await RevokeAllSessionsAsync(stored.UserId, cancellationToken);
                 }
@@ -235,7 +262,7 @@ namespace Shop_API.Logics.Services.AuthServices
                 throw new ForbiddenException(InactiveMessage);
             }
 
-            var (entity, response) = BuildSession(stored.UserId);
+            var (entity, response) = BuildSession(stored.UserId, stored.SessionId == Guid.Empty ? Guid.NewGuid() : stored.SessionId);
 
             await using var transaction = await _context.Database.BeginTransactionAsync(cancellationToken);
 
@@ -265,8 +292,24 @@ namespace Shop_API.Logics.Services.AuthServices
 
             var now = DateTime.UtcNow;
 
-            await _context.RefreshTokens
-                .Where(t => t.TokenHash == hash && t.RevokedAt == null)
+            var stored = await _context.RefreshTokens
+                .AsNoTracking()
+                .Where(t => t.TokenHash == hash)
+                .Select(t => new { t.Id, t.SessionId })
+                .FirstOrDefaultAsync(cancellationToken);
+
+            if (stored == null)
+            {
+                return;
+            }
+
+            // Revoking the whole session also invalidates its access tokens.
+            var tokens = stored.SessionId == Guid.Empty
+                ? _context.RefreshTokens.Where(t => t.Id == stored.Id)
+                : _context.RefreshTokens.Where(t => t.SessionId == stored.SessionId);
+
+            await tokens
+                .Where(t => t.RevokedAt == null)
                 .ExecuteUpdateAsync(setters => setters.SetProperty(t => t.RevokedAt, now), cancellationToken);
         }
 
@@ -376,7 +419,7 @@ namespace Shop_API.Logics.Services.AuthServices
             {
                 if (result.Errors.Any(e => e.Code == nameof(IdentityErrorDescriber.PasswordMismatch)))
                 {
-                    await _userManager.AccessFailedAsync(user);
+                    await RegisterFailedAttemptAsync(user.Id);
 
                     await transaction.CommitAsync(cancellationToken);
 
@@ -393,7 +436,7 @@ namespace Shop_API.Logics.Services.AuthServices
 
             await RevokeAllSessionsAsync(userId, cancellationToken);
 
-            var (entity, response) = BuildSession(userId);
+            var (entity, response) = BuildSession(userId, Guid.NewGuid());
 
             _context.RefreshTokens.Add(entity);
 

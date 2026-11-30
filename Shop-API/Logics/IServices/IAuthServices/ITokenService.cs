@@ -2,7 +2,7 @@
 {
     public interface ITokenService
     {
-        (string Token, DateTime ExpiresAt) CreateAccessToken(int userId);
+        (string Token, DateTime ExpiresAt) CreateAccessToken(int userId, Guid sessionId);
 
         (string Token, byte[] Hash, DateTime ExpiresAt) CreateRefreshToken();
 

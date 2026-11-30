@@ -88,7 +88,7 @@
 
             new(Products.View, "مشاهده‌ی محصولات", "محصول"),
             new(Products.Create, "ایجاد محصول", "محصول"),
-            new(Products.Edit, "ویرایش محصول", "محصول"),
+            new(Products.Edit, "ویرایش محصول و تصاویر آن", "محصول"),
             new(Products.Delete, "حذف محصول", "محصول"),
 
             new(Variants.View, "مشاهده‌ی انواع محصول", "نوع محصول"),

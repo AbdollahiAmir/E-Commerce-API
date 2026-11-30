@@ -96,6 +96,11 @@ builder.Services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationSc
 
         options.MapInboundClaims = false;
 
+        options.Events = new JwtBearerEvents
+        {
+            OnTokenValidated = SessionValidator.ValidateAsync
+        };
+
         options.TokenValidationParameters = new TokenValidationParameters
         {
             ValidateIssuer = true,
@@ -161,6 +166,7 @@ builder.Services.AddScoped<IAttributeService, AttributeService>();
 builder.Services.AddScoped<IProductService, ProductService>();
 builder.Services.AddScoped<IVariantService, VariantService>();
 builder.Services.AddScoped<IVariantImageService, VariantImageService>();
+builder.Services.AddScoped<IProductImageService, ProductImageService>();
 
 builder.Services.AddHostedService<RefreshTokenCleanupService>();
 

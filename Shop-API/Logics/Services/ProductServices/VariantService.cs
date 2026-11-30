@@ -41,6 +41,27 @@ namespace Shop_API.Logics.Services.ProductServices
             return string.IsNullOrEmpty(value) ? null : value;
         }
 
+        private static void EnsureDescriptionAllowed(bool useProductDescription, string? description)
+        {
+            if (useProductDescription && description != null)
+            {
+                throw new ArgumentException("وقتی توضیحات از محصول ارث می‌رسد، نمی‌توان توضیحات اختصاصی ثبت کرد.");
+            }
+        }
+
+        private async Task<int> LockOwnerProductAsync(int variantId, CancellationToken cancellationToken)
+        {
+            var productId = await _context.ProductVariants
+                .Where(v => v.Id == variantId)
+                .Select(v => (int?)v.ProductId)
+                .FirstOrDefaultAsync(cancellationToken)
+                ?? throw new NotFoundException("نوع محصول مورد نظر یافت نشد.");
+
+            await _context.LockProductAsync(productId, cancellationToken);
+
+            return productId;
+        }
+
         private static string NormalizeSku(string? sku)
         {
             var value = (sku ?? string.Empty).Trim().ToUpperInvariant();
@@ -220,6 +241,10 @@ namespace Shop_API.Logics.Services.ProductServices
 
             var stock = ValidateStock(dto.StockQuantity);
 
+            var description = NormalizeDescription(dto.Description);
+
+            EnsureDescriptionAllowed(dto.UseProductDescription, description);
+
             var attributes = await ResolveAttributesAsync(dto.Attributes ?? [], null, cancellationToken);
 
             var key = BuildKey(attributes);
@@ -230,7 +255,9 @@ namespace Shop_API.Logics.Services.ProductServices
             {
                 ProductId = dto.ProductId,
                 SKU = sku,
-                Description = NormalizeDescription(dto.Description),
+                Description = description,
+                UseProductDescription = dto.UseProductDescription,
+                UseProductImages = dto.UseProductImages,
                 Price = price,
                 StockQuantity = stock,
                 IsActive = dto.IsActive,
@@ -323,7 +350,9 @@ namespace Shop_API.Logics.Services.ProductServices
                 ProductId = v.ProductId,
                 ProductName = v.Product.Name,
                 Sku = v.SKU,
-                Description = v.Description,
+                Description = v.UseProductDescription ? v.Product.Description : v.Description,
+                UseProductDescription = v.UseProductDescription,
+                UseProductImages = v.UseProductImages,
                 Price = v.Price,
                 StockQuantity = v.StockQuantity,
                 IsActive = v.IsActive,
@@ -343,6 +372,10 @@ namespace Shop_API.Logics.Services.ProductServices
 
         public async Task<VariantDto> EditAsync(int id, EditVariantDto dto, CancellationToken cancellationToken = default)
         {
+            await using var transaction = await _context.Database.BeginTransactionAsync(cancellationToken);
+
+            await LockOwnerProductAsync(id, cancellationToken);
+
             var variant = await _context.ProductVariants.Include(v => v.AttributeValues).FirstOrDefaultAsync(v => v.Id == id, cancellationToken)
                 ?? throw new NotFoundException("نوع محصول مورد نظر یافت نشد.");
 
@@ -367,7 +400,25 @@ namespace Shop_API.Logics.Services.ProductServices
                 }
             }
 
-            if (dto.Description != null)
+            var useProductDescription = dto.UseProductDescription ?? variant.UseProductDescription;
+
+            EnsureDescriptionAllowed(useProductDescription, NormalizeDescription(dto.Description));
+
+            if (useProductDescription != variant.UseProductDescription)
+            {
+                variant.UseProductDescription = useProductDescription;
+
+                changed = true;
+            }
+
+            if (dto.UseProductImages.HasValue && dto.UseProductImages.Value != variant.UseProductImages)
+            {
+                variant.UseProductImages = dto.UseProductImages.Value;
+
+                changed = true;
+            }
+
+            if (dto.Description != null && !useProductDescription)
             {
                 var description = NormalizeDescription(dto.Description);
 
@@ -464,13 +515,54 @@ namespace Shop_API.Logics.Services.ProductServices
                 variant.UpdatedAt = DateTime.UtcNow;
 
                 await SaveAsync(ReferenceDeletedMessage, cancellationToken);
+
+                await _context.DeactivateIfNoActiveVariantAsync(variant.ProductId, cancellationToken);
+
+                await transaction.CommitAsync(cancellationToken);
             }
 
             return await GetRequiredDtoAsync(variant.Id, cancellationToken);
         }
 
+        public async Task<VariantDto> AdjustStockAsync(int id, int delta, CancellationToken cancellationToken = default)
+        {
+            if (delta == 0)
+            {
+                throw new ArgumentException("مقدار تغییر موجودی نمی‌تواند صفر باشد.");
+            }
+
+            var now = DateTime.UtcNow;
+
+            var query = _context.ProductVariants.Where(v => v.Id == id);
+
+            // The bound is part of the UPDATE itself, so concurrent requests cannot oversell.
+            query = delta > 0
+                ? query.Where(v => v.StockQuantity <= int.MaxValue - delta)
+                : query.Where(v => v.StockQuantity >= -delta);
+
+            var updated = await query.ExecuteUpdateAsync(setters => setters
+                .SetProperty(v => v.StockQuantity, v => v.StockQuantity + delta)
+                .SetProperty(v => v.UpdatedAt, (DateTime?)now), cancellationToken);
+
+            if (updated == 0)
+            {
+                if (!await _context.ProductVariants.AnyAsync(v => v.Id == id, cancellationToken))
+                {
+                    throw new NotFoundException("نوع محصول مورد نظر یافت نشد.");
+                }
+
+                throw new ConflictException(delta < 0 ? "موجودی کافی نیست." : "موجودی از حد مجاز بیشتر می‌شود.");
+            }
+
+            return await GetRequiredDtoAsync(id, cancellationToken);
+        }
+
         public async Task DeleteAsync(int id, CancellationToken cancellationToken = default)
         {
+            await using var transaction = await _context.Database.BeginTransactionAsync(cancellationToken);
+
+            var productId = await LockOwnerProductAsync(id, cancellationToken);
+
             var variant = await _context.ProductVariants.FirstOrDefaultAsync(v => v.Id == id, cancellationToken) ?? throw new NotFoundException("نوع محصول مورد نظر یافت نشد.");
 
             var mediaIds = await _context.ProductVariantImages
@@ -482,6 +574,10 @@ namespace Shop_API.Logics.Services.ProductServices
             _context.ProductVariants.Remove(variant);
 
             await SaveAsync(DeleteBlockedMessage, cancellationToken);
+
+            await _context.DeactivateIfNoActiveVariantAsync(productId, cancellationToken);
+
+            await transaction.CommitAsync(cancellationToken);
 
             if (mediaIds.Count > 0)
             {
