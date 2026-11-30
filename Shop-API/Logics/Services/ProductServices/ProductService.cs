@@ -92,6 +92,13 @@ namespace Shop_API.Logics.Services.ProductServices
             return string.IsNullOrEmpty(value) ? null : value;
         }
 
+        private async Task LockVariantsAsync(int productId, CancellationToken cancellationToken)
+        {
+            await _context.Database
+                .SqlQuery<int>($"SELECT [Id] AS [Value] FROM [ProductVariants] WITH (UPDLOCK, ROWLOCK) WHERE [ProductId] = {productId}")
+                .ToListAsync(cancellationToken);
+        }
+
         private async Task SaveAsync(string foreignKeyConflictMessage, CancellationToken cancellationToken)
         {
             try
@@ -388,6 +395,12 @@ namespace Shop_API.Logics.Services.ProductServices
 
         public async Task DeleteAsync(int id, CancellationToken cancellationToken = default)
         {
+            await using var transaction = await _context.Database.BeginTransactionAsync(cancellationToken);
+
+            await _context.LockProductAsync(id, cancellationToken);
+
+            await LockVariantsAsync(id, cancellationToken);
+
             var product = await _context.Products.FirstOrDefaultAsync(p => p.Id == id, cancellationToken) ?? throw new NotFoundException("محصول مورد نظر یافت نشد.");
 
             var mediaIds = await _context.ProductVariantImages
@@ -406,6 +419,8 @@ namespace Shop_API.Logics.Services.ProductServices
             _context.Products.Remove(product);
 
             await SaveAsync(DeleteBlockedMessage, cancellationToken);
+
+            await transaction.CommitAsync(cancellationToken);
 
             if (mediaIds.Count > 0)
             {

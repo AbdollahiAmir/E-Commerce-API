@@ -221,21 +221,7 @@ namespace Shop_API.Logics.Services.ProductServices
 
         public async Task<VariantDto> CreateAsync(CreateVariantDto dto, CancellationToken cancellationToken = default)
         {
-            var productExists = await _context.Products.AnyAsync(p => p.Id == dto.ProductId, cancellationToken);
-
-            if (!productExists)
-            {
-                throw new ArgumentException("محصول انتخاب‌شده یافت نشد.");
-            }
-
             var sku = NormalizeSku(dto.Sku);
-
-            var skuExists = await _context.ProductVariants.AnyAsync(v => v.SKU == sku, cancellationToken);
-
-            if (skuExists)
-            {
-                throw new ConflictException("این SKU قبلاً ثبت شده است.");
-            }
 
             var price = ValidatePrice(dto.Price ?? throw new ArgumentException("قیمت الزامی است."));
 
@@ -244,6 +230,24 @@ namespace Shop_API.Logics.Services.ProductServices
             var description = NormalizeDescription(dto.Description);
 
             EnsureDescriptionAllowed(dto.UseProductDescription, description);
+
+            await using var transaction = await _context.Database.BeginTransactionAsync(cancellationToken);
+
+            try
+            {
+                await _context.LockProductAsync(dto.ProductId, cancellationToken);
+            }
+            catch (NotFoundException)
+            {
+                throw new ArgumentException("محصول انتخاب‌شده یافت نشد.");
+            }
+
+            var skuExists = await _context.ProductVariants.AnyAsync(v => v.SKU == sku, cancellationToken);
+
+            if (skuExists)
+            {
+                throw new ConflictException("این SKU قبلاً ثبت شده است.");
+            }
 
             var attributes = await ResolveAttributesAsync(dto.Attributes ?? [], null, cancellationToken);
 
@@ -278,6 +282,8 @@ namespace Shop_API.Logics.Services.ProductServices
             _context.ProductVariants.Add(variant);
 
             await SaveAsync(ReferenceDeletedMessage, cancellationToken);
+
+            await transaction.CommitAsync(cancellationToken);
 
             return await GetRequiredDtoAsync(variant.Id, cancellationToken);
         }
@@ -535,7 +541,6 @@ namespace Shop_API.Logics.Services.ProductServices
 
             var query = _context.ProductVariants.Where(v => v.Id == id);
 
-            // The bound is part of the UPDATE itself, so concurrent requests cannot oversell.
             query = delta > 0
                 ? query.Where(v => v.StockQuantity <= int.MaxValue - delta)
                 : query.Where(v => v.StockQuantity >= -delta);

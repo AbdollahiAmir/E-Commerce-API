@@ -94,8 +94,6 @@ namespace Shop_API.Logics.Services.AuthServices
                 .ExecuteUpdateAsync(setters => setters.SetProperty(t => t.RevokedAt, now), cancellationToken);
         }
 
-        // Atomic updates, so parallel wrong-password requests are all counted.
-        // CancellationToken.None: a client that disconnects must not skip the count.
         private async Task RegisterFailedAttemptAsync(int userId)
         {
             await _context.Users
@@ -242,8 +240,6 @@ namespace Shop_API.Logics.Services.AuthServices
 
             if (stored.RevokedAt.HasValue)
             {
-                // Only a rotated token that comes back is a sign of theft. A token revoked by
-                // logout, password change or deactivation is simply rejected.
                 if (stored.ReplacedByTokenId.HasValue && stored.RevokedAt.Value < now.AddSeconds(-RefreshReuseGraceSeconds))
                 {
                     await RevokeAllSessionsAsync(stored.UserId, cancellationToken);
@@ -303,7 +299,6 @@ namespace Shop_API.Logics.Services.AuthServices
                 return;
             }
 
-            // Revoking the whole session also invalidates its access tokens.
             var tokens = stored.SessionId == Guid.Empty
                 ? _context.RefreshTokens.Where(t => t.Id == stored.Id)
                 : _context.RefreshTokens.Where(t => t.SessionId == stored.SessionId);
