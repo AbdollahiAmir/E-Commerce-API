@@ -1,4 +1,5 @@
-﻿using Shop_API.DTOs.MediaDTOs;
+﻿
+using Shop_API.DTOs.MediaDTOs;
 
 namespace Shop_API.Logics.IServices.IMediaServices
 {
@@ -15,5 +16,7 @@ namespace Shop_API.Logics.IServices.IMediaServices
         Task DeleteAsync(Guid id, CancellationToken cancellationToken = default);
 
         Task DeleteIfUnusedAsync(IEnumerable<Guid> mediaIds);
+
+        Task<int> RecoverPendingDeletionsAsync(CancellationToken cancellationToken = default);
     }
 }

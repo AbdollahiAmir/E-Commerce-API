@@ -14,6 +14,7 @@ namespace Shop_API.Logics.Services.MediaServices
     {
         private const int MaxFileNameLength = 255;
         private const int MaxPageSize = 100;
+        private const int RecoveryBatchSize = 50;
         private const string InUseMessage = "این تصویر در حال استفاده است و قابل حذف نیست.";
         private const string ConcurrencyMessage = "این تصویر هم‌زمان توسط عملیات دیگری تغییر کرده است. لطفاً دوباره تلاش کنید.";
 
@@ -102,6 +103,7 @@ namespace Shop_API.Logics.Services.MediaServices
             {
                 media.IsDeleting = true;
                 media.DeletionRequestedAt = DateTime.UtcNow;
+
                 await SaveAsync(cancellationToken);
             }
 
@@ -112,7 +114,7 @@ namespace Shop_API.Logics.Services.MediaServices
             return storageKey;
         }
 
-        private async Task DeleteDatabaseRecordAsync(
+        private async Task<bool> ProcessPendingDeletionAsync(
             Guid id,
             CancellationToken cancellationToken)
         {
@@ -127,29 +129,32 @@ namespace Shop_API.Logics.Services.MediaServices
             if (!locked)
             {
                 await transaction.CommitAsync(cancellationToken);
-                return;
+                return false;
             }
 
             var media = await _context.Media
                 .FirstOrDefaultAsync(m => m.Id == id, cancellationToken);
 
-            if (media == null)
+            if (media == null || !media.IsDeleting)
             {
                 await transaction.CommitAsync(cancellationToken);
-                return;
+                return false;
             }
-
-            if (!media.IsDeleting)
-                throw new ConflictException(ConcurrencyMessage);
 
             if (await IsUsedAsync(id, cancellationToken))
                 throw new ConflictException(InUseMessage);
+
+            await _imageService.DeleteAsync(
+                media.StorageKey,
+                cancellationToken);
 
             await _context.Media
                 .Where(m => m.Id == id && m.IsDeleting)
                 .ExecuteDeleteAsync(cancellationToken);
 
             await transaction.CommitAsync(cancellationToken);
+
+            return true;
         }
 
         private async Task DeleteUnusedMediaAsync(
@@ -161,9 +166,7 @@ namespace Shop_API.Logics.Services.MediaServices
             if (storageKey == null)
                 return;
 
-            await _imageService.DeleteAsync(storageKey, cancellationToken);
-
-            await DeleteDatabaseRecordAsync(id, cancellationToken);
+            await ProcessPendingDeletionAsync(id, cancellationToken);
         }
 
         public async Task<MediaUploadDto> UploadAsync(
@@ -371,6 +374,44 @@ namespace Shop_API.Logics.Services.MediaServices
                         id);
                 }
             }
+        }
+
+        public async Task<int> RecoverPendingDeletionsAsync(
+            CancellationToken cancellationToken = default)
+        {
+            var ids = await _context.Media
+                .AsNoTracking()
+                .Where(m => m.IsDeleting)
+                .OrderBy(m => m.DeletionRequestedAt)
+                .Select(m => m.Id)
+                .Take(RecoveryBatchSize)
+                .ToListAsync(cancellationToken);
+
+            var recovered = 0;
+
+            foreach (var id in ids)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+
+                try
+                {
+                    if (await ProcessPendingDeletionAsync(id, cancellationToken))
+                        recovered++;
+                }
+                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                {
+                    throw;
+                }
+                catch (Exception exception)
+                {
+                    _logger.LogError(
+                        exception,
+                        "بازیابی حذف رسانه {MediaId} ناموفق بود. این رسانه در اجرای بعدی دوباره بررسی می‌شود.",
+                        id);
+                }
+            }
+
+            return recovered;
         }
     }
 }

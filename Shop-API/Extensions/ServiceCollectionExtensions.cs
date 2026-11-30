@@ -204,6 +204,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IVariantService, VariantService>();
         services.AddScoped<IVariantImageService, VariantImageService>();
         services.AddScoped<IProductImageService, ProductImageService>();
+        services.AddHostedService<MediaDeletionRecoveryService>();
 
         // Background Services
         services.AddHostedService<RefreshTokenCleanupService>();
