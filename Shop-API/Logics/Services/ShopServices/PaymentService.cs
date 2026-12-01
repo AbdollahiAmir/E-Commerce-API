@@ -57,8 +57,10 @@ namespace Shop_API.Logics.Services.ShopServices
                     throw new ConflictException("وضعیت سفارش تغییر کرده است.");
                 }
 
-                free.Status = OrderStatus.Paid;
-                free.PaidAt = free.UpdatedAt = DateTime.UtcNow;
+                var paidAt = DateTime.UtcNow;
+
+                free.SetStatus(OrderStatus.Paid, userId, paidAt, "سفارش بدون مبلغ");
+                free.PaidAt = paidAt;
 
                 await _context.SaveChangesAsync(cancellationToken);
 
@@ -273,8 +275,8 @@ namespace Shop_API.Logics.Services.ShopServices
 
             if (order.Status == OrderStatus.PendingPayment)
             {
-                order.Status = OrderStatus.Paid;
-                order.PaidAt = order.UpdatedAt = now;
+                order.SetStatus(OrderStatus.Paid, null, now, "پرداخت آنلاین");
+                order.PaidAt = now;
 
                 payment.Status = PaymentStatus.Succeeded;
             }

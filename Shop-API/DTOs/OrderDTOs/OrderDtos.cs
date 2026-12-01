@@ -78,6 +78,8 @@ namespace Shop_API.DTOs.OrderDTOs
 
         public List<PaymentDto> Payments { get; set; } = [];
 
+        public List<OrderStatusHistoryDto> History { get; set; } = [];
+
         public byte[] RowVersion { get; set; } = null!;
     }
 
@@ -111,6 +113,36 @@ namespace Shop_API.DTOs.OrderDTOs
         public string? CardPan { get; set; }
 
         public DateTime CreatedAt { get; set; }
+
+        public int? RefundedByUserId { get; set; }
+
+        public string? RefundedByName { get; set; }
+
+        public DateTime? RefundedAt { get; set; }
+
+        public string? RefundReference { get; set; }
+    }
+
+    public class OrderStatusHistoryDto
+    {
+        public OrderStatus? FromStatus { get; set; }
+
+        public OrderStatus ToStatus { get; set; }
+
+        public int? ChangedByUserId { get; set; }
+
+        public string? ChangedByName { get; set; }
+
+        public string? Note { get; set; }
+
+        public DateTime CreatedAt { get; set; }
+    }
+
+    public class MarkRefundedDto
+    {
+        [Required(ErrorMessage = "شماره پیگیری بازگشت وجه الزامی است.")]
+        [StringLength(100, ErrorMessage = "شماره پیگیری نباید بیشتر از ۱۰۰ کاراکتر باشد.")]
+        public string Reference { get; set; } = null!;
     }
 
     public class EditOrderStatusDto
@@ -121,6 +153,9 @@ namespace Shop_API.DTOs.OrderDTOs
 
         [StringLength(100, ErrorMessage = "کد رهگیری نباید بیشتر از ۱۰۰ کاراکتر باشد.")]
         public string? TrackingCode { get; set; }
+
+        [StringLength(500, ErrorMessage = "توضیح نباید بیشتر از ۵۰۰ کاراکتر باشد.")]
+        public string? Note { get; set; }
 
         [Required(ErrorMessage = "نسخه‌ی رکورد (rowVersion) الزامی است.")]
         public byte[] RowVersion { get; set; } = null!;

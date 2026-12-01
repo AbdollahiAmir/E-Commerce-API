@@ -91,6 +91,28 @@ namespace Shop_API.Data.Configuration.OrderConfigurations
         }
     }
 
+    public class OrderStatusHistoryConfiguration : IEntityTypeConfiguration<OrderStatusHistory>
+    {
+        public void Configure(EntityTypeBuilder<OrderStatusHistory> builder)
+        {
+            builder.ToTable("OrderStatusHistories");
+
+            builder.Property(h => h.Note).HasMaxLength(500);
+
+            builder.HasIndex(h => h.OrderId);
+
+            builder.HasOne<Order>()
+                .WithMany(o => o.History)
+                .HasForeignKey(h => h.OrderId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            builder.HasOne<ApplicationUser>()
+                .WithMany()
+                .HasForeignKey(h => h.ChangedByUserId)
+                .OnDelete(DeleteBehavior.Restrict);
+        }
+    }
+
     public class PaymentConfiguration : IEntityTypeConfiguration<Payment>
     {
         public void Configure(EntityTypeBuilder<Payment> builder)
@@ -100,6 +122,13 @@ namespace Shop_API.Data.Configuration.OrderConfigurations
             builder.Property(p => p.Authority).IsRequired().HasMaxLength(64);
 
             builder.Property(p => p.CardPan).HasMaxLength(32);
+
+            builder.Property(p => p.RefundReference).HasMaxLength(100);
+
+            builder.HasOne<ApplicationUser>()
+                .WithMany()
+                .HasForeignKey(p => p.RefundedByUserId)
+                .OnDelete(DeleteBehavior.Restrict);
 
             builder.HasIndex(p => p.Authority).IsUnique();
 

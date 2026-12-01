@@ -573,6 +573,42 @@ namespace Shop_API.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Shop_API.Models.OrderModels.OrderStatusHistory", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int?>("ChangedByUserId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("FromStatus")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<int>("OrderId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ToStatus")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ChangedByUserId");
+
+                    b.HasIndex("OrderId");
+
+                    b.ToTable("OrderStatusHistories", (string)null);
+                });
+
             modelBuilder.Entity("Shop_API.Models.OrderModels.Payment", b =>
                 {
                     b.Property<int>("Id")
@@ -608,6 +644,16 @@ namespace Shop_API.Migrations
                     b.Property<long?>("RefId")
                         .HasColumnType("bigint");
 
+                    b.Property<string>("RefundReference")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<DateTime?>("RefundedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("RefundedByUserId")
+                        .HasColumnType("int");
+
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
                         .IsRequired()
@@ -626,6 +672,8 @@ namespace Shop_API.Migrations
                         .IsUnique();
 
                     b.HasIndex("OrderId");
+
+                    b.HasIndex("RefundedByUserId");
 
                     b.HasIndex("Status", "NextCheckAt");
 
@@ -1302,6 +1350,20 @@ namespace Shop_API.Migrations
                     b.Navigation("ProductVariant");
                 });
 
+            modelBuilder.Entity("Shop_API.Models.OrderModels.OrderStatusHistory", b =>
+                {
+                    b.HasOne("Shop_API.Models.AuthModels.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("ChangedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Shop_API.Models.OrderModels.Order", null)
+                        .WithMany("History")
+                        .HasForeignKey("OrderId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Shop_API.Models.OrderModels.Payment", b =>
                 {
                     b.HasOne("Shop_API.Models.OrderModels.Order", "Order")
@@ -1309,6 +1371,11 @@ namespace Shop_API.Migrations
                         .HasForeignKey("OrderId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.HasOne("Shop_API.Models.AuthModels.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("RefundedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.Navigation("Order");
                 });
@@ -1464,6 +1531,8 @@ namespace Shop_API.Migrations
 
             modelBuilder.Entity("Shop_API.Models.OrderModels.Order", b =>
                 {
+                    b.Navigation("History");
+
                     b.Navigation("Items");
 
                     b.Navigation("Payments");

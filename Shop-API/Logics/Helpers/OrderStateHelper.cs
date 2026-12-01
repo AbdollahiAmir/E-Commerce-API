@@ -25,6 +25,28 @@ namespace Shop_API.Logics.Services.ShopServices
             return order;
         }
 
+        public static void AddHistory(this Order order, OrderStatus? from, int? userId, DateTime now, string? note = null)
+        {
+            order.History.Add(new OrderStatusHistory
+            {
+                FromStatus = from,
+                ToStatus = order.Status,
+                ChangedByUserId = userId,
+                Note = note,
+                CreatedAt = now
+            });
+        }
+
+        public static void SetStatus(this Order order, OrderStatus status, int? userId, DateTime now, string? note = null)
+        {
+            var from = order.Status;
+
+            order.Status = status;
+            order.UpdatedAt = now;
+
+            order.AddHistory(from, userId, now, note);
+        }
+
         public static async Task RestoreStockAsync(this AppDbContext context, int orderId, CancellationToken cancellationToken)
         {
             var items = await context.OrderItems

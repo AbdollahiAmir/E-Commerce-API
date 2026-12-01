@@ -63,11 +63,11 @@ namespace Shop_API.Logics.IServices.IShopServices
 
         Task<OrderDto> CancelByCustomerAsync(int userId, int id, CancellationToken cancellationToken = default);
 
-        Task<OrderDto> ChangeStatusAsync(int id, EditOrderStatusDto dto, CancellationToken cancellationToken = default);
+        Task<OrderDto> ChangeStatusAsync(int id, int adminId, EditOrderStatusDto dto, CancellationToken cancellationToken = default);
 
-        Task<OrderDto> EditTrackingCodeAsync(int id, EditTrackingCodeDto dto, CancellationToken cancellationToken = default);
+        Task<OrderDto> EditTrackingCodeAsync(int id, int adminId, EditTrackingCodeDto dto, CancellationToken cancellationToken = default);
 
-        Task<OrderDto> MarkRefundedAsync(int id, int paymentId, CancellationToken cancellationToken = default);
+        Task<OrderDto> MarkRefundedAsync(int id, int paymentId, int adminId, MarkRefundedDto dto, CancellationToken cancellationToken = default);
 
         Task ExpireAsync(int id, CancellationToken cancellationToken = default);
     }

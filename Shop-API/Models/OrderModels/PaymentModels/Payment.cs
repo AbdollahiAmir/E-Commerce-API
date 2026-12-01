@@ -26,6 +26,12 @@
 
         public int CheckCount { get; set; }
 
+        public int? RefundedByUserId { get; set; }
+
+        public DateTime? RefundedAt { get; set; }
+
+        public string? RefundReference { get; set; }
+
         public byte[] RowVersion { get; set; } = null!;
     }
 }

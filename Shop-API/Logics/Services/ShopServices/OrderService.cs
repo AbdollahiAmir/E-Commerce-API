@@ -162,6 +162,8 @@ namespace Shop_API.Logics.Services.ShopServices
                 throw new ConflictException("قیمت‌ها یا هزینه‌ی ارسال تغییر کرده است. مبلغ جدید را بررسی و دوباره ثبت کنید.");
             }
 
+            order.AddHistory(null, userId, now);
+
             _context.Orders.Add(order);
 
             await _context.SaveChangesAsync(cancellationToken);
@@ -231,7 +233,7 @@ namespace Shop_API.Logics.Services.ShopServices
                 .FirstOrDefaultAsync(o => o.Id == id && (userId == null || o.UserId == userId), cancellationToken)
                 ?? throw new NotFoundException(NotFoundMessage);
 
-            return new OrderDto
+            var result = new OrderDto
             {
                 Id = order.Id,
                 UserId = order.UserId,
@@ -270,6 +272,53 @@ namespace Shop_API.Logics.Services.ShopServices
                     CreatedAt = p.CreatedAt
                 }).ToList()
             };
+
+            if (userId == null)
+            {
+                await AddAuditAsync(result, order.Payments, cancellationToken);
+            }
+
+            return result;
+        }
+
+        private async Task AddAuditAsync(OrderDto result, ICollection<Payment> payments, CancellationToken cancellationToken)
+        {
+            var history = await _context.OrderStatusHistories
+                .AsNoTracking()
+                .Where(h => h.OrderId == result.Id)
+                .OrderBy(h => h.Id)
+                .ToListAsync(cancellationToken);
+
+            var userIds = history.Select(h => h.ChangedByUserId)
+                .Concat(payments.Select(p => p.RefundedByUserId))
+                .OfType<int>()
+                .Distinct()
+                .ToList();
+
+            var names = await _context.Users
+                .AsNoTracking()
+                .Where(u => userIds.Contains(u.Id))
+                .ToDictionaryAsync(u => u.Id, u => u.FullName, cancellationToken);
+
+            result.History = history.Select(h => new OrderStatusHistoryDto
+            {
+                FromStatus = h.FromStatus,
+                ToStatus = h.ToStatus,
+                ChangedByUserId = h.ChangedByUserId,
+                ChangedByName = h.ChangedByUserId is int changedBy ? names.GetValueOrDefault(changedBy) : null,
+                Note = h.Note,
+                CreatedAt = h.CreatedAt
+            }).ToList();
+
+            foreach (var payment in payments)
+            {
+                var item = result.Payments.First(p => p.Id == payment.Id);
+
+                item.RefundedByUserId = payment.RefundedByUserId;
+                item.RefundedByName = payment.RefundedByUserId is int refundedBy ? names.GetValueOrDefault(refundedBy) : null;
+                item.RefundedAt = payment.RefundedAt;
+                item.RefundReference = payment.RefundReference;
+            }
         }
 
         public async Task<OrderDto> CancelByCustomerAsync(int userId, int id, CancellationToken cancellationToken = default)
@@ -288,8 +337,7 @@ namespace Shop_API.Logics.Services.ShopServices
                     throw new ConflictException("فقط سفارش پرداخت‌نشده قابل لغو است.");
                 }
 
-                order.Status = OrderStatus.Cancelled;
-                order.UpdatedAt = DateTime.UtcNow;
+                order.SetStatus(OrderStatus.Cancelled, userId, DateTime.UtcNow, "لغو توسط مشتری");
 
                 await _context.SaveChangesAsync(cancellationToken);
 
@@ -313,7 +361,7 @@ namespace Shop_API.Logics.Services.ShopServices
             };
         }
 
-        public async Task<OrderDto> ChangeStatusAsync(int id, EditOrderStatusDto dto, CancellationToken cancellationToken = default)
+        public async Task<OrderDto> ChangeStatusAsync(int id, int adminId, EditOrderStatusDto dto, CancellationToken cancellationToken = default)
         {
             var status = dto.Status!.Value;
 
@@ -328,8 +376,9 @@ namespace Shop_API.Logics.Services.ShopServices
                     throw new ConflictException($"تغییر وضعیت از {order.Status} به {status} مجاز نیست.");
                 }
 
-                order.Status = status;
-                order.UpdatedAt = DateTime.UtcNow;
+                var note = string.IsNullOrWhiteSpace(dto.Note) ? null : dto.Note.Trim();
+
+                order.SetStatus(status, adminId, DateTime.UtcNow, note);
 
                 if (!string.IsNullOrWhiteSpace(dto.TrackingCode))
                 {
@@ -358,7 +407,7 @@ namespace Shop_API.Logics.Services.ShopServices
             return await GetByIdAsync(null, id, cancellationToken);
         }
 
-        public async Task<OrderDto> EditTrackingCodeAsync(int id, EditTrackingCodeDto dto, CancellationToken cancellationToken = default)
+        public async Task<OrderDto> EditTrackingCodeAsync(int id, int adminId, EditTrackingCodeDto dto, CancellationToken cancellationToken = default)
         {
             await using (var transaction = await _context.Database.BeginTransactionAsync(cancellationToken))
             {
@@ -371,8 +420,17 @@ namespace Shop_API.Logics.Services.ShopServices
                     throw new ConflictException("کد رهگیری فقط برای سفارش ارسال‌شده قابل اصلاح است.");
                 }
 
-                order.TrackingCode = dto.TrackingCode.Trim();
-                order.UpdatedAt = DateTime.UtcNow;
+                var code = dto.TrackingCode.Trim();
+
+                if (code != order.TrackingCode)
+                {
+                    var now = DateTime.UtcNow;
+
+                    order.AddHistory(order.Status, adminId, now, $"تغییر کد رهگیری از «{order.TrackingCode}» به «{code}»");
+
+                    order.TrackingCode = code;
+                    order.UpdatedAt = now;
+                }
 
                 await _context.SaveChangesAsync(cancellationToken);
 
@@ -382,11 +440,19 @@ namespace Shop_API.Logics.Services.ShopServices
             return await GetByIdAsync(null, id, cancellationToken);
         }
 
-        public async Task<OrderDto> MarkRefundedAsync(int id, int paymentId, CancellationToken cancellationToken = default)
+        public async Task<OrderDto> MarkRefundedAsync(int id, int paymentId, int adminId, MarkRefundedDto dto, CancellationToken cancellationToken = default)
         {
+            var reference = dto.Reference.Trim();
+
+            var now = DateTime.UtcNow;
+
             var updated = await _context.Payments
                 .Where(p => p.Id == paymentId && p.OrderId == id && p.Status == PaymentStatus.RefundRequired)
-                .ExecuteUpdateAsync(setters => setters.SetProperty(p => p.Status, PaymentStatus.Refunded), cancellationToken);
+                .ExecuteUpdateAsync(setters => setters
+                    .SetProperty(p => p.Status, PaymentStatus.Refunded)
+                    .SetProperty(p => p.RefundedByUserId, (int?)adminId)
+                    .SetProperty(p => p.RefundedAt, (DateTime?)now)
+                    .SetProperty(p => p.RefundReference, reference), cancellationToken);
 
             if (updated == 0)
             {
@@ -407,8 +473,7 @@ namespace Shop_API.Logics.Services.ShopServices
                 return;
             }
 
-            order.Status = OrderStatus.Expired;
-            order.UpdatedAt = DateTime.UtcNow;
+            order.SetStatus(OrderStatus.Expired, null, DateTime.UtcNow, "پایان مهلت پرداخت");
 
             await _context.SaveChangesAsync(cancellationToken);
 
