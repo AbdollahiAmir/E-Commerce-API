@@ -110,7 +110,6 @@ namespace Shop_API.Logics.Services.ShopServices
             {
                 var quantity = item.Quantity;
 
-                // The stock condition is part of the UPDATE, so the same unit cannot be sold twice.
                 var reserved = await _context.ProductVariants
                     .Where(v => v.Id == item.ProductVariantId && v.IsActive && v.Product.IsActive && v.StockQuantity >= quantity)
                     .ExecuteUpdateAsync(setters => setters.SetProperty(v => v.StockQuantity, v => v.StockQuantity - quantity), cancellationToken);
@@ -337,6 +336,11 @@ namespace Shop_API.Logics.Services.ShopServices
                     order.TrackingCode = dto.TrackingCode.Trim();
                 }
 
+                if (status == OrderStatus.Shipped && string.IsNullOrWhiteSpace(order.TrackingCode))
+                {
+                    throw new ArgumentException("برای ارسال سفارش، کد رهگیری الزامی است.");
+                }
+
                 await _context.SaveChangesAsync(cancellationToken);
 
                 if (status == OrderStatus.Cancelled)
@@ -347,6 +351,30 @@ namespace Shop_API.Logics.Services.ShopServices
                         .Where(p => p.OrderId == id && p.Status == PaymentStatus.Succeeded)
                         .ExecuteUpdateAsync(setters => setters.SetProperty(p => p.Status, PaymentStatus.RefundRequired), cancellationToken);
                 }
+
+                await transaction.CommitAsync(cancellationToken);
+            }
+
+            return await GetByIdAsync(null, id, cancellationToken);
+        }
+
+        public async Task<OrderDto> EditTrackingCodeAsync(int id, EditTrackingCodeDto dto, CancellationToken cancellationToken = default)
+        {
+            await using (var transaction = await _context.Database.BeginTransactionAsync(cancellationToken))
+            {
+                var order = await _context.LockOrderAsync(id, cancellationToken);
+
+                RowVersionGuard.EnsureCurrent(order.RowVersion, dto.RowVersion);
+
+                if (order.Status != OrderStatus.Shipped)
+                {
+                    throw new ConflictException("کد رهگیری فقط برای سفارش ارسال‌شده قابل اصلاح است.");
+                }
+
+                order.TrackingCode = dto.TrackingCode.Trim();
+                order.UpdatedAt = DateTime.UtcNow;
+
+                await _context.SaveChangesAsync(cancellationToken);
 
                 await transaction.CommitAsync(cancellationToken);
             }

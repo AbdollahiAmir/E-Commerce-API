@@ -10,13 +10,9 @@ namespace Shop_API.Data.Configuration.ProductConfigurations
         {
             builder.ToTable("ProductVariants", table =>
             {
-                table.HasCheckConstraint(
-                    "CK_ProductVariants_Price",
-                    "[Price] >= 0");
+                table.HasCheckConstraint("CK_ProductVariants_Price", "[Price] >= 0");
 
-                table.HasCheckConstraint(
-                    "CK_ProductVariants_StockQuantity",
-                    "[StockQuantity] >= 0");
+                table.HasCheckConstraint("CK_ProductVariants_StockQuantity", "[StockQuantity] >= 0");
             });
 
             builder.HasKey(v => v.Id);

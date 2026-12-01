@@ -114,6 +114,11 @@ namespace Shop_API.Controllers.ShopControllers
         public async Task<ActionResult<OrderDto>> ChangeStatus(int id, [FromBody] EditOrderStatusDto request, CancellationToken cancellationToken)
             => Ok(await _service.ChangeStatusAsync(id, request, cancellationToken));
 
+        [HttpPatch("{id:int}/tracking-code")]
+        [HasPermission(Permissions.Orders.Manage)]
+        public async Task<ActionResult<OrderDto>> EditTrackingCode(int id, [FromBody] EditTrackingCodeDto request, CancellationToken cancellationToken)
+            => Ok(await _service.EditTrackingCodeAsync(id, request, cancellationToken));
+
         [HttpPost("{id:int}/payments/{paymentId:int}/refunded")]
         [HasPermission(Permissions.Orders.Manage)]
         public async Task<ActionResult<OrderDto>> MarkRefunded(int id, int paymentId, CancellationToken cancellationToken)

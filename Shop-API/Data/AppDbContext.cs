@@ -18,22 +18,15 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, ApplicationRole, 
     public DbSet<ProductVariant> ProductVariants => Set<ProductVariant>();
     public DbSet<Brand> Brands => Set<Brand>();
     public DbSet<Category> Categories => Set<Category>();
-
     public DbSet<Media> Media => Set<Media>();
-
     public DbSet<ProductAttribute> ProductAttributes => Set<ProductAttribute>();
     public DbSet<VariantAttribute> VariantAttributes => Set<VariantAttribute>();
-
     public DbSet<ProductVariantImage> ProductVariantImages => Set<ProductVariantImage>();
-
     public DbSet<ProductImage> ProductImages => Set<ProductImage>();
-
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
-
     public DbSet<Province> Provinces => Set<Province>();
     public DbSet<City> Cities => Set<City>();
     public DbSet<Address> Addresses => Set<Address>();
-
     public DbSet<CartItem> CartItems => Set<CartItem>();
     public DbSet<Order> Orders => Set<Order>();
     public DbSet<OrderItem> OrderItems => Set<OrderItem>();

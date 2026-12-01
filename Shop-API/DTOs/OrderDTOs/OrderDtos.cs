@@ -126,6 +126,16 @@ namespace Shop_API.DTOs.OrderDTOs
         public byte[] RowVersion { get; set; } = null!;
     }
 
+    public class EditTrackingCodeDto
+    {
+        [Required(ErrorMessage = "کد رهگیری الزامی است.")]
+        [StringLength(100, ErrorMessage = "کد رهگیری نباید بیشتر از ۱۰۰ کاراکتر باشد.")]
+        public string TrackingCode { get; set; } = null!;
+
+        [Required(ErrorMessage = "نسخه‌ی رکورد (rowVersion) الزامی است.")]
+        public byte[] RowVersion { get; set; } = null!;
+    }
+
     public class StartPaymentDto
     {
         public string? PaymentUrl { get; set; }

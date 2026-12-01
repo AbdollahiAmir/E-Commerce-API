@@ -67,6 +67,11 @@ namespace Shop_API.Logics.Services.ShopServices
                 return new StartPaymentDto();
             }
 
+            if (await TrySettlePendingPaymentsAsync(order.Id, cancellationToken))
+            {
+                return new StartPaymentDto();
+            }
+
             if (await _context.Payments.CountAsync(p => p.OrderId == order.Id, cancellationToken) >= MaxAttemptsPerOrder)
             {
                 throw new ConflictException("تعداد تلاش‌های پرداخت این سفارش به حد مجاز رسیده است.");
@@ -88,6 +93,36 @@ namespace Shop_API.Logics.Services.ShopServices
             await _context.SaveChangesAsync(cancellationToken);
 
             return new StartPaymentDto { PaymentUrl = started.PaymentUrl };
+        }
+
+        private async Task<bool> TrySettlePendingPaymentsAsync(int orderId, CancellationToken cancellationToken)
+        {
+            var pending = await _context.Payments
+                .AsNoTracking()
+                .Where(p => p.OrderId == orderId && p.Status == PaymentStatus.Pending)
+                .OrderByDescending(p => p.Id)
+                .ToListAsync(cancellationToken);
+
+            foreach (var payment in pending)
+            {
+                var verified = await _gateway.VerifyAsync(payment.Authority, payment.Amount, CancellationToken.None);
+
+                if (!verified.IsPaid)
+                {
+                    continue;
+                }
+
+                var status = await SettleAsync(orderId, payment.Id, verified, CancellationToken.None);
+
+                if (status != PaymentStatus.Succeeded)
+                {
+                    throw new ConflictException("وضعیت سفارش تغییر کرده است.");
+                }
+
+                return true;
+            }
+
+            return false;
         }
 
         public async Task<PaymentResultDto> HandleCallbackAsync(string authority, CancellationToken cancellationToken = default)

@@ -65,6 +65,8 @@ namespace Shop_API.Logics.IServices.IShopServices
 
         Task<OrderDto> ChangeStatusAsync(int id, EditOrderStatusDto dto, CancellationToken cancellationToken = default);
 
+        Task<OrderDto> EditTrackingCodeAsync(int id, EditTrackingCodeDto dto, CancellationToken cancellationToken = default);
+
         Task<OrderDto> MarkRefundedAsync(int id, int paymentId, CancellationToken cancellationToken = default);
 
         Task ExpireAsync(int id, CancellationToken cancellationToken = default);
