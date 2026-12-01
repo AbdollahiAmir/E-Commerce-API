@@ -43,6 +43,16 @@ namespace Shop_API.DTOs.ReturnDTOs
         public byte[] RowVersion { get; set; } = null!;
     }
 
+    public class CloseReturnDto
+    {
+        [Required(ErrorMessage = "دلیل بستن درخواست الزامی است.")]
+        [StringLength(500, ErrorMessage = "توضیح نباید بیشتر از ۵۰۰ کاراکتر باشد.")]
+        public string Note { get; set; } = null!;
+
+        [Required(ErrorMessage = "نسخه‌ی رکورد (rowVersion) الزامی است.")]
+        public byte[] RowVersion { get; set; } = null!;
+    }
+
     public class ReceiveReturnDto
     {
         public List<int> RestockOrderItemIds { get; set; } = [];
@@ -104,6 +114,10 @@ namespace Shop_API.DTOs.ReturnDTOs
         public decimal? RefundAmount { get; set; }
 
         public string? RefundReference { get; set; }
+
+        public int? ClosedByUserId { get; set; }
+
+        public DateTime? ClosedAt { get; set; }
 
         public int? ReviewedByUserId { get; set; }
 

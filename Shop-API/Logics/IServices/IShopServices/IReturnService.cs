@@ -18,6 +18,8 @@ namespace Shop_API.Logics.IServices.IShopServices
 
         Task<ReturnDto> RejectAsync(int id, int adminId, RejectReturnDto dto, CancellationToken cancellationToken = default);
 
+        Task<ReturnDto> CloseAsync(int id, int adminId, CloseReturnDto dto, CancellationToken cancellationToken = default);
+
         Task<ReturnDto> ReceiveAsync(int id, int adminId, ReceiveReturnDto dto, CancellationToken cancellationToken = default);
 
         Task<ReturnDto> RefundAsync(int id, int adminId, RefundReturnDto dto, CancellationToken cancellationToken = default);

@@ -76,7 +76,7 @@ namespace Shop_API.Controllers.ShopControllers
 
         [HttpGet]
         public async Task<ActionResult<PagedResult<OrderListDto>>> GetPaged([FromQuery] int page = 1, [FromQuery] int pageSize = 20, [FromQuery] OrderStatus? status = null, CancellationToken cancellationToken = default)
-            => Ok(await _orderService.GetPagedAsync(User.GetUserId(), page, pageSize, status, null, cancellationToken));
+            => Ok(await _orderService.GetPagedAsync(User.GetUserId(), page, pageSize, status, null, null, cancellationToken));
 
         [HttpGet("{id:int}")]
         public async Task<ActionResult<OrderDto>> GetById(int id, CancellationToken cancellationToken)
@@ -101,8 +101,8 @@ namespace Shop_API.Controllers.ShopControllers
 
         [HttpGet]
         [HasPermission(Permissions.Orders.View)]
-        public async Task<ActionResult<PagedResult<OrderListDto>>> GetPaged([FromQuery] int page = 1, [FromQuery] int pageSize = 20, [FromQuery] OrderStatus? status = null, [FromQuery] int? userId = null, [FromQuery] bool? refundRequired = null, CancellationToken cancellationToken = default)
-            => Ok(await _service.GetPagedAsync(userId, page, pageSize, status, refundRequired, cancellationToken));
+        public async Task<ActionResult<PagedResult<OrderListDto>>> GetPaged([FromQuery] int page = 1, [FromQuery] int pageSize = 20, [FromQuery] OrderStatus? status = null, [FromQuery] int? userId = null, [FromQuery] bool? refundRequired = null, [FromQuery] OrderSearchDto? search = null, CancellationToken cancellationToken = default)
+            => Ok(await _service.GetPagedAsync(userId, page, pageSize, status, refundRequired, search, cancellationToken));
 
         [HttpGet("{id:int}")]
         [HasPermission(Permissions.Orders.View)]

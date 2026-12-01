@@ -67,6 +67,11 @@ namespace Shop_API.Controllers.ShopControllers
         public async Task<ActionResult<ReturnDto>> Reject(int id, [FromBody] RejectReturnDto request, CancellationToken cancellationToken)
             => Ok(await _service.RejectAsync(id, User.GetUserId(), request, cancellationToken));
 
+        [HttpPost("{id:int}/close")]
+        [HasPermission(Permissions.Orders.Manage)]
+        public async Task<ActionResult<ReturnDto>> Close(int id, [FromBody] CloseReturnDto request, CancellationToken cancellationToken)
+            => Ok(await _service.CloseAsync(id, User.GetUserId(), request, cancellationToken));
+
         [HttpPost("{id:int}/receive")]
         [HasPermission(Permissions.Orders.Manage)]
         public async Task<ActionResult<ReturnDto>> Receive(int id, [FromBody] ReceiveReturnDto request, CancellationToken cancellationToken)

@@ -42,6 +42,11 @@ namespace Shop_API.Data.Configuration.OrderConfigurations
 
             builder.HasOne<ApplicationUser>()
                 .WithMany()
+                .HasForeignKey(r => r.ClosedByUserId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            builder.HasOne<ApplicationUser>()
+                .WithMany()
                 .HasForeignKey(r => r.RefundedByUserId)
                 .OnDelete(DeleteBehavior.Restrict);
         }

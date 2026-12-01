@@ -57,7 +57,7 @@ namespace Shop_API.Logics.IServices.IShopServices
 
         Task<OrderDto> CreateAsync(int userId, CreateOrderDto dto, CancellationToken cancellationToken = default);
 
-        Task<PagedResult<OrderListDto>> GetPagedAsync(int? userId, int page, int pageSize, OrderStatus? status, bool? refundRequired, CancellationToken cancellationToken = default);
+        Task<PagedResult<OrderListDto>> GetPagedAsync(int? userId, int page, int pageSize, OrderStatus? status, bool? refundRequired, OrderSearchDto? search, CancellationToken cancellationToken = default);
 
         Task<OrderDto> GetByIdAsync(int? userId, int id, CancellationToken cancellationToken = default);
 

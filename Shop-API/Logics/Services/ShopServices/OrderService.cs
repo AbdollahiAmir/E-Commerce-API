@@ -210,7 +210,53 @@ namespace Shop_API.Logics.Services.ShopServices
             return await GetByIdAsync(userId, order.Id, cancellationToken);
         }
 
-        public async Task<PagedResult<OrderListDto>> GetPagedAsync(int? userId, int page, int pageSize, OrderStatus? status, bool? refundRequired, CancellationToken cancellationToken = default)
+        private static IQueryable<Order> ApplySearch(IQueryable<Order> query, OrderSearchDto search)
+        {
+            if (search.From > search.To)
+            {
+                throw new ArgumentException("تاریخ شروع نباید بعد از تاریخ پایان باشد.");
+            }
+
+            if (search.OrderId is int orderId)
+            {
+                query = query.Where(o => o.Id == orderId);
+            }
+
+            if (!string.IsNullOrWhiteSpace(search.ReceiverPhone))
+            {
+                if (!PhoneNumberHelper.TryNormalize(search.ReceiverPhone, out var phone))
+                {
+                    throw new ArgumentException("شماره موبایل معتبر نیست.");
+                }
+
+                query = query.Where(o => o.ReceiverPhone == phone);
+            }
+
+            if (!string.IsNullOrWhiteSpace(search.TrackingCode))
+            {
+                var code = search.TrackingCode.Trim();
+
+                query = query.Where(o => o.TrackingCode == code);
+            }
+
+            if (search.From is DateTimeOffset from)
+            {
+                var fromUtc = from.UtcDateTime;
+
+                query = query.Where(o => o.CreatedAt >= fromUtc);
+            }
+
+            if (search.To is DateTimeOffset to)
+            {
+                var toUtc = to.UtcDateTime;
+
+                query = query.Where(o => o.CreatedAt <= toUtc);
+            }
+
+            return query;
+        }
+
+        public async Task<PagedResult<OrderListDto>> GetPagedAsync(int? userId, int page, int pageSize, OrderStatus? status, bool? refundRequired, OrderSearchDto? search, CancellationToken cancellationToken = default)
         {
             var skip = ShopHelpers.ToSkip(page, pageSize);
 
@@ -229,6 +275,11 @@ namespace Shop_API.Logics.Services.ShopServices
             if (refundRequired.HasValue)
             {
                 query = query.Where(o => o.Payments.Any(p => p.Status == PaymentStatus.RefundRequired) == refundRequired.Value);
+            }
+
+            if (search != null)
+            {
+                query = ApplySearch(query, search);
             }
 
             var totalCount = await query.CountAsync(cancellationToken);

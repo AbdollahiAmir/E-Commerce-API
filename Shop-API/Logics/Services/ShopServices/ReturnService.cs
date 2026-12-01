@@ -175,6 +175,8 @@ namespace Shop_API.Logics.Services.ShopServices
                     : null,
                 RefundAmount = request.RefundAmount,
                 RefundReference = request.RefundReference,
+                ClosedByUserId = isAdmin ? request.ClosedByUserId : null,
+                ClosedAt = request.ClosedAt,
                 ReviewedByUserId = isAdmin ? request.ReviewedByUserId : null,
                 ReviewedAt = request.ReviewedAt,
                 ReceivedByUserId = isAdmin ? request.ReceivedByUserId : null,
@@ -236,6 +238,21 @@ namespace Shop_API.Logics.Services.ShopServices
                 request.AdminNote = dto.Note.Trim();
                 request.ReviewedByUserId = adminId;
                 request.ReviewedAt = DateTime.UtcNow;
+
+                return Task.CompletedTask;
+            }, cancellationToken);
+
+            return await GetByIdAsync(null, id, cancellationToken);
+        }
+
+        public async Task<ReturnDto> CloseAsync(int id, int adminId, CloseReturnDto dto, CancellationToken cancellationToken = default)
+        {
+            await ChangeAsync(id, dto.RowVersion, ReturnStatus.Approved, (request, _) =>
+            {
+                request.Status = ReturnStatus.Cancelled;
+                request.AdminNote = dto.Note.Trim();
+                request.ClosedByUserId = adminId;
+                request.ClosedAt = DateTime.UtcNow;
 
                 return Task.CompletedTask;
             }, cancellationToken);

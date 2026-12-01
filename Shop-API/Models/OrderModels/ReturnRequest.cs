@@ -22,6 +22,10 @@
 
         public DateTime? ReceivedAt { get; set; }
 
+        public int? ClosedByUserId { get; set; }
+
+        public DateTime? ClosedAt { get; set; }
+
         public decimal? RefundAmount { get; set; }
 
         public string? RefundReference { get; set; }
