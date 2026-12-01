@@ -1,0 +1,392 @@
+﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
+using Shop_API.Data;
+using Shop_API.DTOs.MediaDTOs;
+using Shop_API.DTOs.OrderDTOs;
+using Shop_API.Exceptions;
+using Shop_API.Logics.Helpers;
+using Shop_API.Logics.IServices.IShopServices;
+using Shop_API.Models.OrderModels;
+using Shop_API.Models.OrderModels.CartModels;
+using Shop_API.Models.ShippingModels;
+using Shop_API.Options;
+
+namespace Shop_API.Logics.Services.ShopServices
+{
+    public class OrderService : IOrderService
+    {
+        private const string NotFoundMessage = "سفارش مورد نظر یافت نشد.";
+
+        private readonly AppDbContext _context;
+        private readonly OrderOptions _options;
+
+        public OrderService(AppDbContext context, IOptions<OrderOptions> options)
+        {
+            _context = context;
+            _options = options.Value;
+        }
+
+        private async Task<Address> GetDeliverableAddressAsync(int userId, int addressId, CancellationToken cancellationToken)
+        {
+            var address = await _context.Addresses
+                .AsNoTracking()
+                .Include(a => a.City)
+                .ThenInclude(c => c.Province)
+                .FirstOrDefaultAsync(a => a.Id == addressId && a.UserId == userId, cancellationToken)
+                ?? throw new ArgumentException("نشانی انتخاب‌شده یافت نشد.");
+
+            if (!address.City.IsActive || !address.City.Province.IsActive)
+            {
+                throw new ConflictException("در حال حاضر به شهر این نشانی ارسال نداریم.");
+            }
+
+            return address;
+        }
+
+        private async Task<List<CartItem>> GetCartAsync(int userId, CancellationToken cancellationToken)
+        {
+            var items = await _context.CartItems
+                .AsNoTracking()
+                .Where(c => c.UserId == userId)
+                .OrderBy(c => c.ProductVariantId)
+                .ToListAsync(cancellationToken);
+
+            if (items.Count == 0)
+            {
+                throw new ArgumentException("سبد خرید شما خالی است.");
+            }
+
+            return items;
+        }
+
+        public async Task<CheckoutPreviewDto> PreviewAsync(int userId, int addressId, CancellationToken cancellationToken = default)
+        {
+            var address = await GetDeliverableAddressAsync(userId, addressId, cancellationToken);
+
+            var cart = await GetCartAsync(userId, cancellationToken);
+
+            var variants = await _context.LoadVariantSnapshotsAsync(cart.Select(c => c.ProductVariantId).ToList(), cancellationToken);
+
+            var itemsTotal = 0m;
+
+            foreach (var item in cart)
+            {
+                if (!variants.TryGetValue(item.ProductVariantId, out var variant) || !variant.IsSellable || variant.Stock < item.Quantity)
+                {
+                    throw new ConflictException("بعضی از اقلام سبد خرید در دسترس نیستند. سبد را بررسی کنید.");
+                }
+
+                itemsTotal += variant.Price * item.Quantity;
+            }
+
+            return new CheckoutPreviewDto
+            {
+                ItemsTotal = itemsTotal,
+                ShippingCost = address.City.ShippingCost,
+                Total = itemsTotal + address.City.ShippingCost
+            };
+        }
+
+        public async Task<OrderDto> CreateAsync(int userId, CreateOrderDto dto, CancellationToken cancellationToken = default)
+        {
+            await using var transaction = await _context.Database.BeginTransactionAsync(cancellationToken);
+
+            await _context.LockUserRowAsync(userId, cancellationToken);
+
+            var now = DateTime.UtcNow;
+
+            var pending = await _context.Orders.CountAsync(o => o.UserId == userId && o.Status == OrderStatus.PendingPayment, cancellationToken);
+
+            if (pending >= _options.MaxPendingOrdersPerUser)
+            {
+                throw new ConflictException("چند سفارش پرداخت‌نشده دارید. ابتدا آن‌ها را پرداخت یا لغو کنید.");
+            }
+
+            var address = await GetDeliverableAddressAsync(userId, dto.AddressId, cancellationToken);
+
+            var cart = await GetCartAsync(userId, cancellationToken);
+
+            foreach (var item in cart)
+            {
+                var quantity = item.Quantity;
+
+                // The stock condition is part of the UPDATE, so the same unit cannot be sold twice.
+                var reserved = await _context.ProductVariants
+                    .Where(v => v.Id == item.ProductVariantId && v.IsActive && v.Product.IsActive && v.StockQuantity >= quantity)
+                    .ExecuteUpdateAsync(setters => setters.SetProperty(v => v.StockQuantity, v => v.StockQuantity - quantity), cancellationToken);
+
+                if (reserved == 0)
+                {
+                    throw new ConflictException("بعضی از اقلام سبد خرید دیگر موجود نیستند. سبد را بررسی کنید.");
+                }
+            }
+
+            var variants = await _context.LoadVariantSnapshotsAsync(cart.Select(c => c.ProductVariantId).ToList(), cancellationToken);
+
+            var order = new Order
+            {
+                UserId = userId,
+                Status = OrderStatus.PendingPayment,
+                ReceiverName = address.ReceiverName,
+                ReceiverPhone = address.ReceiverPhone,
+                ProvinceName = address.City.Province.Name,
+                CityName = address.City.Name,
+                PostalCode = address.PostalCode,
+                AddressLine = address.Line,
+                ShippingCost = address.City.ShippingCost,
+                CreatedAt = now,
+                ExpiresAt = now.AddMinutes(_options.PaymentWindowMinutes)
+            };
+
+            foreach (var item in cart)
+            {
+                var variant = variants[item.ProductVariantId];
+
+                order.Items.Add(new OrderItem
+                {
+                    ProductVariantId = variant.Id,
+                    ProductId = variant.ProductId,
+                    ProductName = variant.ProductName,
+                    Sku = variant.Sku,
+                    VariantTitle = variant.Title,
+                    UnitPrice = variant.Price,
+                    Quantity = item.Quantity
+                });
+            }
+
+            order.ItemsTotal = order.Items.Sum(i => i.UnitPrice * i.Quantity);
+
+            order.Total = order.ItemsTotal + order.ShippingCost;
+
+            if (order.Total != dto.ExpectedTotal)
+            {
+                throw new ConflictException("قیمت‌ها یا هزینه‌ی ارسال تغییر کرده است. مبلغ جدید را بررسی و دوباره ثبت کنید.");
+            }
+
+            _context.Orders.Add(order);
+
+            await _context.SaveChangesAsync(cancellationToken);
+
+            await _context.CartItems.Where(c => c.UserId == userId).ExecuteDeleteAsync(cancellationToken);
+
+            await transaction.CommitAsync(cancellationToken);
+
+            return await GetByIdAsync(userId, order.Id, cancellationToken);
+        }
+
+        public async Task<PagedResult<OrderListDto>> GetPagedAsync(int? userId, int page, int pageSize, OrderStatus? status, bool? refundRequired, CancellationToken cancellationToken = default)
+        {
+            var skip = ShopHelpers.ToSkip(page, pageSize);
+
+            var query = _context.Orders.AsNoTracking();
+
+            if (userId.HasValue)
+            {
+                query = query.Where(o => o.UserId == userId.Value);
+            }
+
+            if (status.HasValue)
+            {
+                query = query.Where(o => o.Status == status.Value);
+            }
+
+            if (refundRequired.HasValue)
+            {
+                query = query.Where(o => o.Payments.Any(p => p.Status == PaymentStatus.RefundRequired) == refundRequired.Value);
+            }
+
+            var totalCount = await query.CountAsync(cancellationToken);
+
+            var items = await query
+                .OrderByDescending(o => o.Id)
+                .Skip(skip)
+                .Take(pageSize)
+                .Select(o => new OrderListDto
+                {
+                    Id = o.Id,
+                    UserId = o.UserId,
+                    Status = o.Status,
+                    Total = o.Total,
+                    ReceiverName = o.ReceiverName,
+                    ItemCount = o.Items.Sum(i => i.Quantity),
+                    RefundRequired = o.Payments.Any(p => p.Status == PaymentStatus.RefundRequired),
+                    CreatedAt = o.CreatedAt
+                })
+                .ToListAsync(cancellationToken);
+
+            return new PagedResult<OrderListDto>
+            {
+                Items = items,
+                Page = page,
+                PageSize = pageSize,
+                TotalCount = totalCount
+            };
+        }
+
+        public async Task<OrderDto> GetByIdAsync(int? userId, int id, CancellationToken cancellationToken = default)
+        {
+            var order = await _context.Orders
+                .AsNoTracking()
+                .Include(o => o.Items)
+                .Include(o => o.Payments)
+                .FirstOrDefaultAsync(o => o.Id == id && (userId == null || o.UserId == userId), cancellationToken)
+                ?? throw new NotFoundException(NotFoundMessage);
+
+            return new OrderDto
+            {
+                Id = order.Id,
+                UserId = order.UserId,
+                Status = order.Status,
+                ItemsTotal = order.ItemsTotal,
+                ShippingCost = order.ShippingCost,
+                Total = order.Total,
+                ReceiverName = order.ReceiverName,
+                ReceiverPhone = order.ReceiverPhone,
+                ProvinceName = order.ProvinceName,
+                CityName = order.CityName,
+                PostalCode = order.PostalCode,
+                AddressLine = order.AddressLine,
+                TrackingCode = order.TrackingCode,
+                CreatedAt = order.CreatedAt,
+                ExpiresAt = order.ExpiresAt,
+                PaidAt = order.PaidAt,
+                RowVersion = order.RowVersion,
+                Items = order.Items.OrderBy(i => i.Id).Select(i => new OrderItemDto
+                {
+                    VariantId = i.ProductVariantId,
+                    ProductId = i.ProductId,
+                    ProductName = i.ProductName,
+                    Sku = i.Sku,
+                    VariantTitle = i.VariantTitle,
+                    UnitPrice = i.UnitPrice,
+                    Quantity = i.Quantity
+                }).ToList(),
+                Payments = order.Payments.OrderBy(p => p.Id).Select(p => new PaymentDto
+                {
+                    Id = p.Id,
+                    Status = p.Status,
+                    Amount = p.Amount,
+                    RefId = p.RefId,
+                    CardPan = p.CardPan,
+                    CreatedAt = p.CreatedAt
+                }).ToList()
+            };
+        }
+
+        public async Task<OrderDto> CancelByCustomerAsync(int userId, int id, CancellationToken cancellationToken = default)
+        {
+            if (!await _context.Orders.AnyAsync(o => o.Id == id && o.UserId == userId, cancellationToken))
+            {
+                throw new NotFoundException(NotFoundMessage);
+            }
+
+            await using (var transaction = await _context.Database.BeginTransactionAsync(cancellationToken))
+            {
+                var order = await _context.LockOrderAsync(id, cancellationToken);
+
+                if (order.Status != OrderStatus.PendingPayment)
+                {
+                    throw new ConflictException("فقط سفارش پرداخت‌نشده قابل لغو است.");
+                }
+
+                order.Status = OrderStatus.Cancelled;
+                order.UpdatedAt = DateTime.UtcNow;
+
+                await _context.SaveChangesAsync(cancellationToken);
+
+                await _context.RestoreStockAsync(id, cancellationToken);
+
+                await transaction.CommitAsync(cancellationToken);
+            }
+
+            return await GetByIdAsync(userId, id, cancellationToken);
+        }
+
+        private static bool IsAllowedByAdmin(OrderStatus from, OrderStatus to)
+        {
+            return (from, to) switch
+            {
+                (OrderStatus.PendingPayment, OrderStatus.Cancelled) => true,
+                (OrderStatus.Paid, OrderStatus.Processing or OrderStatus.Cancelled) => true,
+                (OrderStatus.Processing, OrderStatus.Shipped or OrderStatus.Cancelled) => true,
+                (OrderStatus.Shipped, OrderStatus.Delivered) => true,
+                _ => false
+            };
+        }
+
+        public async Task<OrderDto> ChangeStatusAsync(int id, EditOrderStatusDto dto, CancellationToken cancellationToken = default)
+        {
+            var status = dto.Status!.Value;
+
+            await using (var transaction = await _context.Database.BeginTransactionAsync(cancellationToken))
+            {
+                var order = await _context.LockOrderAsync(id, cancellationToken);
+
+                RowVersionGuard.EnsureCurrent(order.RowVersion, dto.RowVersion);
+
+                if (!IsAllowedByAdmin(order.Status, status))
+                {
+                    throw new ConflictException($"تغییر وضعیت از {order.Status} به {status} مجاز نیست.");
+                }
+
+                order.Status = status;
+                order.UpdatedAt = DateTime.UtcNow;
+
+                if (!string.IsNullOrWhiteSpace(dto.TrackingCode))
+                {
+                    order.TrackingCode = dto.TrackingCode.Trim();
+                }
+
+                await _context.SaveChangesAsync(cancellationToken);
+
+                if (status == OrderStatus.Cancelled)
+                {
+                    await _context.RestoreStockAsync(id, cancellationToken);
+
+                    await _context.Payments
+                        .Where(p => p.OrderId == id && p.Status == PaymentStatus.Succeeded)
+                        .ExecuteUpdateAsync(setters => setters.SetProperty(p => p.Status, PaymentStatus.RefundRequired), cancellationToken);
+                }
+
+                await transaction.CommitAsync(cancellationToken);
+            }
+
+            return await GetByIdAsync(null, id, cancellationToken);
+        }
+
+        public async Task<OrderDto> MarkRefundedAsync(int id, int paymentId, CancellationToken cancellationToken = default)
+        {
+            var updated = await _context.Payments
+                .Where(p => p.Id == paymentId && p.OrderId == id && p.Status == PaymentStatus.RefundRequired)
+                .ExecuteUpdateAsync(setters => setters.SetProperty(p => p.Status, PaymentStatus.Refunded), cancellationToken);
+
+            if (updated == 0)
+            {
+                throw new NotFoundException("پرداختی در انتظار بازگشت وجه با این مشخصات یافت نشد.");
+            }
+
+            return await GetByIdAsync(null, id, cancellationToken);
+        }
+
+        public async Task ExpireAsync(int id, CancellationToken cancellationToken = default)
+        {
+            await using var transaction = await _context.Database.BeginTransactionAsync(cancellationToken);
+
+            var order = await _context.LockOrderAsync(id, cancellationToken);
+
+            if (order.Status != OrderStatus.PendingPayment || order.ExpiresAt > DateTime.UtcNow)
+            {
+                return;
+            }
+
+            order.Status = OrderStatus.Expired;
+            order.UpdatedAt = DateTime.UtcNow;
+
+            await _context.SaveChangesAsync(cancellationToken);
+
+            await _context.RestoreStockAsync(id, cancellationToken);
+
+            await transaction.CommitAsync(cancellationToken);
+        }
+    }
+}

@@ -13,9 +13,12 @@ using Shop_API.Handlers;
 using Shop_API.Logics.IServices.IAuthServices;
 using Shop_API.Logics.IServices.IMediaServices;
 using Shop_API.Logics.IServices.IProductServices;
+using Shop_API.Logics.IServices.IShopServices;
 using Shop_API.Logics.Services.AuthServices;
 using Shop_API.Logics.Services.MediaServices;
+using Shop_API.Logics.Services.PaymentServices;
 using Shop_API.Logics.Services.ProductServices;
+using Shop_API.Logics.Services.ShopServices;
 using Shop_API.Models.AuthModels;
 using Shop_API.Options;
 
@@ -205,6 +208,27 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IVariantImageService, VariantImageService>();
         services.AddScoped<IProductImageService, ProductImageService>();
         services.AddHostedService<MediaDeletionRecoveryService>();
+
+        // Shop
+        services.AddOptions<OrderOptions>()
+            .Bind(configuration.GetSection(OrderOptions.SectionName))
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
+
+        services.AddOptions<ZarinpalOptions>()
+            .Bind(configuration.GetSection(ZarinpalOptions.SectionName))
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
+
+        services.AddHttpClient<IPaymentGateway, ZarinpalGateway>(client =>
+            client.Timeout = TimeSpan.FromSeconds(15));
+
+        services.AddScoped<ILocationService, LocationService>();
+        services.AddScoped<IAddressService, AddressService>();
+        services.AddScoped<ICartService, CartService>();
+        services.AddScoped<IOrderService, OrderService>();
+        services.AddScoped<IPaymentService, PaymentService>();
+        services.AddHostedService<OrderExpiryService>();
 
         // Background Services
         services.AddHostedService<RefreshTokenCleanupService>();

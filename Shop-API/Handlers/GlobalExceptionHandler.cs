@@ -28,6 +28,8 @@ namespace Shop_API.Handlers
                 ConflictException => (StatusCodes.Status409Conflict, "تداخل در درخواست", exception.Message),
                 UnauthorizedException => (StatusCodes.Status401Unauthorized, "احراز هویت ناموفق", exception.Message),
                 ForbiddenException => (StatusCodes.Status403Forbidden, "دسترسی غیرمجاز", exception.Message),
+                PaymentGatewayException => (StatusCodes.Status502BadGateway, "خطای درگاه پرداخت", exception.Message),
+                _ when exception.GetBaseException() is Microsoft.Data.SqlClient.SqlException { Number: 1205 } => (StatusCodes.Status409Conflict, "تداخل در درخواست", "درخواست با عملیات دیگری تداخل داشت. دوباره تلاش کنید."),
                 LockedException => (StatusCodes.Status423Locked, "حساب قفل شده", exception.Message),
                 ArgumentException => (StatusCodes.Status400BadRequest, "درخواست نامعتبر", exception.Message),
                 BadHttpRequestException badRequest => (badRequest.StatusCode, "درخواست نامعتبر", "درخواست نامعتبر است یا حجم آن بیش از حد مجاز است."),

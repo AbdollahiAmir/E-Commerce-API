@@ -3,7 +3,10 @@ using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using Shop_API.Models.AuthModels;
 using Shop_API.Models.MediaModels;
+using Shop_API.Models.OrderModels;
+using Shop_API.Models.OrderModels.CartModels;
 using Shop_API.Models.ProductModels;
+using Shop_API.Models.ShippingModels;
 
 namespace Shop_API.Data;
 
@@ -26,6 +29,15 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, ApplicationRole, 
     public DbSet<ProductImage> ProductImages => Set<ProductImage>();
 
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
+
+    public DbSet<Province> Provinces => Set<Province>();
+    public DbSet<City> Cities => Set<City>();
+    public DbSet<Address> Addresses => Set<Address>();
+
+    public DbSet<CartItem> CartItems => Set<CartItem>();
+    public DbSet<Order> Orders => Set<Order>();
+    public DbSet<OrderItem> OrderItems => Set<OrderItem>();
+    public DbSet<Payment> Payments => Set<Payment>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

@@ -53,6 +53,18 @@
             public const string Delete = "variants.delete";
         }
 
+        public static class Shipping
+        {
+            public const string View = "shipping.view";
+            public const string Manage = "shipping.manage";
+        }
+
+        public static class Orders
+        {
+            public const string View = "orders.view";
+            public const string Manage = "orders.manage";
+        }
+
         public static class Roles
         {
             public const string View = "roles.view";
@@ -95,6 +107,12 @@
             new(Variants.Create, "ایجاد نوع محصول", "نوع محصول"),
             new(Variants.Edit, "ویرایش نوع محصول و تصاویر آن", "نوع محصول"),
             new(Variants.Delete, "حذف نوع محصول", "نوع محصول"),
+
+            new(Shipping.View, "مشاهده‌ی استان‌ها و شهرها", "ارسال"),
+            new(Shipping.Manage, "مدیریت استان‌ها، شهرها و هزینه‌ی ارسال", "ارسال"),
+
+            new(Orders.View, "مشاهده‌ی سفارش‌ها", "سفارش"),
+            new(Orders.Manage, "مدیریت سفارش‌ها و بازگشت وجه", "سفارش"),
 
             new(Roles.View, "مشاهده‌ی نقش‌ها", "نقش‌ها"),
             new(Roles.Manage, "مدیریت نقش‌ها", "نقش‌ها"),

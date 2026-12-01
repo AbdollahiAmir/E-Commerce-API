@@ -1,4 +1,3 @@
-
 using Scalar.AspNetCore;
 using Shop_API.Data.Seeding;
 using Shop_API.Extensions;
@@ -6,9 +5,7 @@ using Shop_API.Extensions;
 var builder = WebApplication.CreateBuilder(args);
 
 // Register Application Services
-builder.Services.AddApplicationServices(
-    builder.Configuration,
-    builder.Environment);
+builder.Services.AddApplicationServices(builder.Configuration, builder.Environment);
 
 var app = builder.Build();
 
