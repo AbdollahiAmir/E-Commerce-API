@@ -65,6 +65,12 @@
             public const string Manage = "orders.manage";
         }
 
+        public static class Settings
+        {
+            public const string View = "settings.view";
+            public const string Manage = "settings.manage";
+        }
+
         public static class Roles
         {
             public const string View = "roles.view";
@@ -113,6 +119,9 @@
 
             new(Orders.View, "مشاهده‌ی سفارش‌ها", "سفارش"),
             new(Orders.Manage, "مدیریت سفارش‌ها و بازگشت وجه", "سفارش"),
+
+            new(Settings.View, "مشاهده‌ی تنظیمات", "تنظیمات"),
+            new(Settings.Manage, "تغییر تنظیمات", "تنظیمات"),
 
             new(Roles.View, "مشاهده‌ی نقش‌ها", "نقش‌ها"),
             new(Roles.Manage, "مدیریت نقش‌ها", "نقش‌ها"),

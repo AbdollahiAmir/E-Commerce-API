@@ -74,6 +74,10 @@ namespace Shop_API.DTOs.OrderDTOs
 
         public DateTime? PaidAt { get; set; }
 
+        public DateTime? DeliveredAt { get; set; }
+
+        public DateTime? ReturnDeadline { get; set; }
+
         public List<OrderItemDto> Items { get; set; } = [];
 
         public List<PaymentDto> Payments { get; set; } = [];
@@ -85,6 +89,8 @@ namespace Shop_API.DTOs.OrderDTOs
 
     public class OrderItemDto
     {
+        public int Id { get; set; }
+
         public int? VariantId { get; set; }
 
         public int ProductId { get; set; }

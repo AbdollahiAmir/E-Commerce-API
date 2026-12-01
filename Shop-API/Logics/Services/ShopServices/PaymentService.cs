@@ -19,6 +19,8 @@ namespace Shop_API.Logics.Services.ShopServices
 
         private static readonly TimeSpan MaxGatewayWait = TimeSpan.FromHours(24);
 
+        private static readonly TimeSpan MinPaymentAgeToFail = TimeSpan.FromMinutes(30);
+
         private readonly AppDbContext _context;
         private readonly IPaymentGateway _gateway;
         private readonly IOrderService _orderService;
@@ -198,7 +200,7 @@ namespace Shop_API.Logics.Services.ShopServices
                     {
                         await SettleAsync(payment.OrderId, payment.Id, verified, CancellationToken.None);
                     }
-                    else
+                    else if (payment.CreatedAt <= DateTime.UtcNow - MinPaymentAgeToFail)
                     {
                         await MarkFailedAsync(payment.Id, cancellationToken);
                     }

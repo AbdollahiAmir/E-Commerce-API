@@ -11,7 +11,7 @@ namespace Shop_API.Logics.Services.ShopServices
 {
     public class CartService : ICartService
     {
-        private const int MaxItems = 50;
+        public const int MaxItems = 50;
         private const int MaxQuantity = 100;
 
         private readonly AppDbContext _context;
@@ -125,7 +125,6 @@ namespace Shop_API.Logics.Services.ShopServices
             await _context.CartItems.Where(c => c.UserId == userId).ExecuteDeleteAsync(cancellationToken);
         }
 
-        // The larger quantity wins instead of adding them, so repeating the request changes nothing.
         public async Task<MergeCartResultDto> MergeAsync(int userId, MergeCartDto dto, CancellationToken cancellationToken = default)
         {
             if (dto.Items.Any(i => i is null))

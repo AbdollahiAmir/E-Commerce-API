@@ -34,11 +34,17 @@
 
         public DateTime? PaidAt { get; set; }
 
+        public DateTime? DeliveredAt { get; set; }
+
+        public DateTime? ReturnDeadline { get; set; }
+
         public DateTime? UpdatedAt { get; set; }
 
         public byte[] RowVersion { get; set; } = null!;
 
         public ICollection<OrderItem> Items { get; set; } = new List<OrderItem>();
+
+        public ICollection<ReturnRequest> Returns { get; set; } = new List<ReturnRequest>();
 
         public ICollection<Payment> Payments { get; set; } = new List<Payment>();
 

@@ -1,5 +1,6 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
+using Shop_API.Constants;
 using Shop_API.Data;
 using Shop_API.DTOs.MediaDTOs;
 using Shop_API.DTOs.OrderDTOs;
@@ -19,11 +20,45 @@ namespace Shop_API.Logics.Services.ShopServices
 
         private readonly AppDbContext _context;
         private readonly OrderOptions _options;
+        private readonly ISettingService _settings;
 
-        public OrderService(AppDbContext context, IOptions<OrderOptions> options)
+        public OrderService(AppDbContext context, IOptions<OrderOptions> options, ISettingService settings)
         {
             _context = context;
             _options = options.Value;
+            _settings = settings;
+        }
+
+        private async Task RestoreCartAsync(int userId, int orderId, CancellationToken cancellationToken)
+        {
+            var items = await _context.OrderItems
+                .AsNoTracking()
+                .Where(i => i.OrderId == orderId && i.ProductVariant != null && i.ProductVariant.IsActive && i.ProductVariant.Product.IsActive)
+                .OrderBy(i => i.Id)
+                .Select(i => new { VariantId = i.ProductVariantId!.Value, i.Quantity })
+                .ToListAsync(cancellationToken);
+
+            var cart = await _context.CartItems
+                .Where(c => c.UserId == userId)
+                .ToDictionaryAsync(c => c.ProductVariantId, cancellationToken);
+
+            var count = cart.Count;
+
+            foreach (var item in items)
+            {
+                if (cart.TryGetValue(item.VariantId, out var existing))
+                {
+                    existing.Quantity = Math.Max(existing.Quantity, item.Quantity);
+                }
+                else if (count < CartService.MaxItems)
+                {
+                    _context.CartItems.Add(new CartItem { UserId = userId, ProductVariantId = item.VariantId, Quantity = item.Quantity });
+
+                    count++;
+                }
+            }
+
+            await _context.SaveChangesAsync(cancellationToken);
         }
 
         private async Task<Address> GetDeliverableAddressAsync(int userId, int addressId, CancellationToken cancellationToken)
@@ -251,9 +286,12 @@ namespace Shop_API.Logics.Services.ShopServices
                 CreatedAt = order.CreatedAt,
                 ExpiresAt = order.ExpiresAt,
                 PaidAt = order.PaidAt,
+                DeliveredAt = order.DeliveredAt,
+                ReturnDeadline = order.ReturnDeadline,
                 RowVersion = order.RowVersion,
                 Items = order.Items.OrderBy(i => i.Id).Select(i => new OrderItemDto
                 {
+                    Id = i.Id,
                     VariantId = i.ProductVariantId,
                     ProductId = i.ProductId,
                     ProductName = i.ProductName,
@@ -330,6 +368,8 @@ namespace Shop_API.Logics.Services.ShopServices
 
             await using (var transaction = await _context.Database.BeginTransactionAsync(cancellationToken))
             {
+                await _context.LockUserRowAsync(userId, cancellationToken);
+
                 var order = await _context.LockOrderAsync(id, cancellationToken);
 
                 if (order.Status != OrderStatus.PendingPayment)
@@ -342,6 +382,8 @@ namespace Shop_API.Logics.Services.ShopServices
                 await _context.SaveChangesAsync(cancellationToken);
 
                 await _context.RestoreStockAsync(id, cancellationToken);
+
+                await RestoreCartAsync(userId, id, cancellationToken);
 
                 await transaction.CommitAsync(cancellationToken);
             }
@@ -379,6 +421,16 @@ namespace Shop_API.Logics.Services.ShopServices
                 var note = string.IsNullOrWhiteSpace(dto.Note) ? null : dto.Note.Trim();
 
                 order.SetStatus(status, adminId, DateTime.UtcNow, note);
+
+                if (status == OrderStatus.Delivered)
+                {
+                    var days = await _settings.GetValueAsync(SettingKeys.ReturnWindowDays, cancellationToken);
+
+                    var deliveredAt = DateTime.UtcNow;
+
+                    order.DeliveredAt = deliveredAt;
+                    order.ReturnDeadline = days > 0 ? deliveredAt.AddDays(days) : null;
+                }
 
                 if (!string.IsNullOrWhiteSpace(dto.TrackingCode))
                 {
@@ -464,7 +516,19 @@ namespace Shop_API.Logics.Services.ShopServices
 
         public async Task ExpireAsync(int id, CancellationToken cancellationToken = default)
         {
+            var ownerId = await _context.Orders
+                .Where(o => o.Id == id)
+                .Select(o => (int?)o.UserId)
+                .FirstOrDefaultAsync(cancellationToken);
+
+            if (ownerId == null)
+            {
+                return;
+            }
+
             await using var transaction = await _context.Database.BeginTransactionAsync(cancellationToken);
+
+            await _context.LockUserRowAsync(ownerId.Value, cancellationToken);
 
             var order = await _context.LockOrderAsync(id, cancellationToken);
 
@@ -478,6 +542,8 @@ namespace Shop_API.Logics.Services.ShopServices
             await _context.SaveChangesAsync(cancellationToken);
 
             await _context.RestoreStockAsync(id, cancellationToken);
+
+            await RestoreCartAsync(ownerId.Value, id, cancellationToken);
 
             await transaction.CommitAsync(cancellationToken);
         }

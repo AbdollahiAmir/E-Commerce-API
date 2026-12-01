@@ -228,6 +228,8 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ICartService, CartService>();
         services.AddScoped<IOrderService, OrderService>();
         services.AddScoped<IPaymentService, PaymentService>();
+        services.AddScoped<ISettingService, SettingService>();
+        services.AddScoped<IReturnService, ReturnService>();
         services.AddHostedService<OrderExpiryService>();
 
         // Background Services

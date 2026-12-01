@@ -6,6 +6,7 @@ using Shop_API.Models.MediaModels;
 using Shop_API.Models.OrderModels;
 using Shop_API.Models.OrderModels.CartModels;
 using Shop_API.Models.ProductModels;
+using Shop_API.Models.SettingModels;
 using Shop_API.Models.ShippingModels;
 
 namespace Shop_API.Data;
@@ -32,6 +33,9 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, ApplicationRole, 
     public DbSet<OrderItem> OrderItems => Set<OrderItem>();
     public DbSet<Payment> Payments => Set<Payment>();
     public DbSet<OrderStatusHistory> OrderStatusHistories => Set<OrderStatusHistory>();
+    public DbSet<ReturnRequest> ReturnRequests => Set<ReturnRequest>();
+    public DbSet<ReturnItem> ReturnItems => Set<ReturnItem>();
+    public DbSet<AppSetting> AppSettings => Set<AppSetting>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
