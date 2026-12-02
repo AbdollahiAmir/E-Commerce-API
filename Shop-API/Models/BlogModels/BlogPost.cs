@@ -31,5 +31,7 @@ namespace Shop_API.Models.BlogModels
         public byte[] RowVersion { get; set; } = null!;
 
         public ICollection<BlogPostImage> Images { get; set; } = new List<BlogPostImage>();
+
+        public ICollection<BlogPostSlug> OldSlugs { get; set; } = new List<BlogPostSlug>();
     }
 }

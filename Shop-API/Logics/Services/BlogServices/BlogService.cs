@@ -1,5 +1,4 @@
-﻿using System.Text.RegularExpressions;
-using Microsoft.Data.SqlClient;
+﻿using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Shop_API.Constants;
 using Shop_API.Data;
@@ -21,8 +20,6 @@ namespace Shop_API.Logics.Services.BlogServices
         private const string NotFoundMessage = "مطلب مورد نظر یافت نشد.";
         private const string MediaDeletedMessage = "تصویر انتخاب‌شده هم‌زمان حذف شد. لطفاً دوباره تلاش کنید.";
 
-        private static readonly Regex ImagePattern = new(@"!\[[^\]]*\]\(\s*media:([0-9a-fA-F\-]{36})\s*(?:""[^""]*"")?\)", RegexOptions.Compiled);
-
         private readonly AppDbContext _context;
         private readonly IMediaService _mediaService;
         private readonly IUserAccessService _access;
@@ -36,20 +33,7 @@ namespace Shop_API.Logics.Services.BlogServices
 
         private static List<Guid> ExtractImages(string content)
         {
-            var ids = new List<Guid>();
-
-            foreach (Match match in ImagePattern.Matches(content))
-            {
-                if (!Guid.TryParse(match.Groups[1].Value, out var id))
-                {
-                    throw new ArgumentException("شناسه‌ی یکی از تصاویر داخل متن معتبر نیست.");
-                }
-
-                if (!ids.Contains(id))
-                {
-                    ids.Add(id);
-                }
-            }
+            var ids = HtmlContentSanitizer.ExtractMediaIds(content);
 
             if (ids.Count > MaxBodyImages)
             {
@@ -74,6 +58,19 @@ namespace Shop_API.Logics.Services.BlogServices
             }
 
             throw new ForbiddenException("شما فقط به مطالب خودتان دسترسی دارید.");
+        }
+
+        private async Task<bool> HasPermissionAsync(int actorId, string permission, CancellationToken cancellationToken)
+        {
+            var access = await _access.GetAsync(actorId, cancellationToken);
+
+            return access is { IsActive: true } && access.Permissions.Contains(permission);
+        }
+
+        private async Task<bool> SlugTakenAsync(string candidate, int exceptPostId, CancellationToken cancellationToken)
+        {
+            return await _context.BlogPosts.AnyAsync(p => p.Slug == candidate && p.Id != exceptPostId, cancellationToken)
+                || await _context.BlogPostSlugs.AnyAsync(s => s.Slug == candidate && s.BlogPostId != exceptPostId, cancellationToken);
         }
 
         private async Task LockAsync(int id, CancellationToken cancellationToken)
@@ -141,9 +138,9 @@ namespace Shop_API.Logics.Services.BlogServices
                 throw new ArgumentException("عنوان مطلب الزامی است.");
             }
 
-            var content = dto.Content?.Trim() ?? string.Empty;
+            var content = HtmlContentSanitizer.Clean(dto.Content);
 
-            if (content.Length == 0)
+            if (!HtmlContentSanitizer.HasVisibleContent(content))
             {
                 throw new ArgumentException("متن مطلب الزامی است.");
             }
@@ -169,7 +166,7 @@ namespace Shop_API.Logics.Services.BlogServices
             var slug = await SlugHelper.GenerateUniqueAsync(
                 dto.Slug,
                 title,
-                candidate => _context.BlogPosts.AnyAsync(p => p.Slug == candidate, cancellationToken),
+                candidate => SlugTakenAsync(candidate, 0, cancellationToken),
                 SlugMaxLength);
 
             var post = new BlogPost
@@ -208,6 +205,11 @@ namespace Shop_API.Logics.Services.BlogServices
 
                 RowVersionGuard.EnsureCurrent(post.RowVersion, dto.RowVersion);
 
+                if (post.Status == BlogPostStatus.Published && !await HasPermissionAsync(actorId, Permissions.Blog.Publish, cancellationToken))
+                {
+                    throw new ForbiddenException("ویرایش مطلب منتشرشده فقط برای کاربری با مجوز انتشار ممکن است. از مسئول انتشار بخواهید ابتدا انتشار آن را لغو کند.");
+                }
+
                 if (post.Status == BlogPostStatus.Published && dto.CoverMediaId == null)
                 {
                     throw new ArgumentException("مطلب منتشرشده باید تصویر شاخص داشته باشد.");
@@ -239,10 +241,19 @@ namespace Shop_API.Logics.Services.BlogServices
                     var slug = await SlugHelper.GenerateUniqueAsync(
                         dto.Slug,
                         title,
-                        candidate => _context.BlogPosts.AnyAsync(p => p.Slug == candidate && p.Id != id, cancellationToken),
+                        candidate => SlugTakenAsync(candidate, id, cancellationToken),
                         SlugMaxLength);
 
-                    post.Slug = slug;
+                    if (slug != post.Slug)
+                    {
+                        await _context.BlogPostSlugs
+                            .Where(s => s.BlogPostId == id && s.Slug == slug)
+                            .ExecuteDeleteAsync(cancellationToken);
+
+                        _context.BlogPostSlugs.Add(new BlogPostSlug { BlogPostId = id, Slug = post.Slug });
+
+                        post.Slug = slug;
+                    }
                 }
 
                 foreach (var image in post.Images.Where(i => !images.Contains(i.MediaId)).ToList())
@@ -296,7 +307,7 @@ namespace Shop_API.Logics.Services.BlogServices
                         throw new ArgumentException("برای انتشار مطلب، تصویر شاخص الزامی است.");
                     }
 
-                    post.PublishedAt = DateTime.UtcNow;
+                    post.PublishedAt ??= DateTime.UtcNow;
                 }
 
                 post.Status = target;
@@ -477,9 +488,21 @@ namespace Shop_API.Logics.Services.BlogServices
         {
             var now = DateTime.UtcNow;
 
-            return await _context.BlogPosts
+            var postId = await _context.BlogPosts
                 .AsNoTracking()
-                .Where(p => p.Slug == slug && p.Status == BlogPostStatus.Published && p.PublishedAt <= now)
+                .Where(p => p.Slug == slug)
+                .Select(p => (int?)p.Id)
+                .FirstOrDefaultAsync(cancellationToken)
+                ?? await _context.BlogPostSlugs
+                    .AsNoTracking()
+                    .Where(s => s.Slug == slug)
+                    .Select(s => (int?)s.BlogPostId)
+                    .FirstOrDefaultAsync(cancellationToken)
+                ?? throw new NotFoundException(NotFoundMessage);
+
+            var result = await _context.BlogPosts
+                .AsNoTracking()
+                .Where(p => p.Id == postId && p.Status == BlogPostStatus.Published && p.PublishedAt <= now)
                 .Select(p => new PublicBlogPostDto
                 {
                     Title = p.Title,
@@ -493,6 +516,10 @@ namespace Shop_API.Logics.Services.BlogServices
                 })
                 .FirstOrDefaultAsync(cancellationToken)
                 ?? throw new NotFoundException(NotFoundMessage);
+
+            result.Content = HtmlContentSanitizer.ResolveMedia(result.Content);
+
+            return result;
         }
     }
 }

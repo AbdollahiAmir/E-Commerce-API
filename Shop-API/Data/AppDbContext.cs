@@ -41,6 +41,7 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, ApplicationRole, 
     public DbSet<AppSetting> AppSettings => Set<AppSetting>();
     public DbSet<BlogPost> BlogPosts => Set<BlogPost>();
     public DbSet<BlogPostImage> BlogPostImages => Set<BlogPostImage>();
+    public DbSet<BlogPostSlug> BlogPostSlugs => Set<BlogPostSlug>();
     public DbSet<Discount> Discounts => Set<Discount>();
     public DbSet<DiscountProduct> DiscountProducts => Set<DiscountProduct>();
     public DbSet<DiscountUser> DiscountUsers => Set<DiscountUser>();
