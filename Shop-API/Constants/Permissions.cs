@@ -65,6 +65,14 @@
             public const string Manage = "orders.manage";
         }
 
+        public static class Discounts
+        {
+            public const string View = "discounts.view";
+            public const string Create = "discounts.create";
+            public const string Edit = "discounts.edit";
+            public const string Delete = "discounts.delete";
+        }
+
         public static class Settings
         {
             public const string View = "settings.view";
@@ -119,6 +127,11 @@
 
             new(Orders.View, "مشاهده‌ی سفارش‌ها", "سفارش"),
             new(Orders.Manage, "مدیریت سفارش‌ها و بازگشت وجه", "سفارش"),
+
+            new(Discounts.View, "مشاهده‌ی کدهای تخفیف", "کد تخفیف"),
+            new(Discounts.Create, "ایجاد کد تخفیف", "کد تخفیف"),
+            new(Discounts.Edit, "ویرایش و فعال یا غیرفعال کردن کد تخفیف", "کد تخفیف"),
+            new(Discounts.Delete, "حذف کد تخفیف", "کد تخفیف"),
 
             new(Settings.View, "مشاهده‌ی تنظیمات", "تنظیمات"),
             new(Settings.Manage, "تغییر تنظیمات", "تنظیمات"),

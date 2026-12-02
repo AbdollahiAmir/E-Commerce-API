@@ -2,12 +2,14 @@
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using Shop_API.Models.AuthModels;
+using Shop_API.Models.DiscountModels;
 using Shop_API.Models.MediaModels;
 using Shop_API.Models.OrderModels;
 using Shop_API.Models.OrderModels.CartModels;
 using Shop_API.Models.ProductModels;
 using Shop_API.Models.SettingModels;
 using Shop_API.Models.ShippingModels;
+using static Shop_API.Constants.Permissions;
 
 namespace Shop_API.Data;
 
@@ -19,7 +21,7 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, ApplicationRole, 
     public DbSet<ProductVariant> ProductVariants => Set<ProductVariant>();
     public DbSet<Brand> Brands => Set<Brand>();
     public DbSet<Category> Categories => Set<Category>();
-    public DbSet<Media> Media => Set<Media>();
+    public DbSet<Shop_API.Models.MediaModels.Media> Media => Set<Shop_API.Models.MediaModels.Media>();
     public DbSet<ProductAttribute> ProductAttributes => Set<ProductAttribute>();
     public DbSet<VariantAttribute> VariantAttributes => Set<VariantAttribute>();
     public DbSet<ProductVariantImage> ProductVariantImages => Set<ProductVariantImage>();
@@ -36,6 +38,9 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, ApplicationRole, 
     public DbSet<ReturnRequest> ReturnRequests => Set<ReturnRequest>();
     public DbSet<ReturnItem> ReturnItems => Set<ReturnItem>();
     public DbSet<AppSetting> AppSettings => Set<AppSetting>();
+    public DbSet<Discount> Discounts => Set<Discount>();
+    public DbSet<DiscountProduct> DiscountProducts => Set<DiscountProduct>();
+    public DbSet<DiscountUser> DiscountUsers => Set<DiscountUser>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

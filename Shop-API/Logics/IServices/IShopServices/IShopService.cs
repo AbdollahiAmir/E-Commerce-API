@@ -53,7 +53,7 @@ namespace Shop_API.Logics.IServices.IShopServices
 
     public interface IOrderService
     {
-        Task<CheckoutPreviewDto> PreviewAsync(int userId, int addressId, CancellationToken cancellationToken = default);
+        Task<CheckoutPreviewDto> PreviewAsync(int userId, int addressId, string? discountCode, CancellationToken cancellationToken = default);
 
         Task<OrderDto> CreateAsync(int userId, CreateOrderDto dto, CancellationToken cancellationToken = default);
 

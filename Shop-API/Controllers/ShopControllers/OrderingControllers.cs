@@ -64,8 +64,8 @@ namespace Shop_API.Controllers.ShopControllers
         }
 
         [HttpGet("preview")]
-        public async Task<ActionResult<CheckoutPreviewDto>> Preview([FromQuery] int addressId, CancellationToken cancellationToken)
-            => Ok(await _orderService.PreviewAsync(User.GetUserId(), addressId, cancellationToken));
+        public async Task<ActionResult<CheckoutPreviewDto>> Preview([FromQuery] int addressId, [FromQuery] string? discountCode, CancellationToken cancellationToken)
+            => Ok(await _orderService.PreviewAsync(User.GetUserId(), addressId, discountCode, cancellationToken));
 
         [HttpPost]
         [EnableRateLimiting(RateLimitPolicies.Checkout)]

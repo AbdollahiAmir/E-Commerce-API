@@ -211,6 +211,7 @@ namespace Shop_API.Logics.Services.ShopServices
                     Sku = i.OrderItem.Sku,
                     VariantTitle = i.OrderItem.VariantTitle,
                     UnitPrice = i.OrderItem.UnitPrice,
+                    NetValue = NetValue(i.OrderItem, i.Quantity),
                     Quantity = i.Quantity,
                     Restocked = i.Restocked
                 }).ToList()
@@ -377,7 +378,14 @@ namespace Shop_API.Logics.Services.ShopServices
 
         private static decimal ItemsValue(ReturnRequest request)
         {
-            return request.Items.Sum(i => i.OrderItem.UnitPrice * i.Quantity);
+            return request.Items.Sum(i => NetValue(i.OrderItem, i.Quantity));
+        }
+
+        private static decimal NetValue(OrderItem item, int quantity)
+        {
+            var lineNet = item.UnitPrice * item.Quantity - item.DiscountAmount;
+
+            return Math.Floor(lineNet * quantity / item.Quantity);
         }
 
         private async Task<decimal> MaxRefundAsync(ReturnRequest request, Order order, CancellationToken cancellationToken)

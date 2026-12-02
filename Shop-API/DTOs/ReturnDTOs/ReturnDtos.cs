@@ -158,6 +158,8 @@ namespace Shop_API.DTOs.ReturnDTOs
 
         public decimal UnitPrice { get; set; }
 
+        public decimal NetValue { get; set; }
+
         public int Quantity { get; set; }
 
         public bool Restocked { get; set; }

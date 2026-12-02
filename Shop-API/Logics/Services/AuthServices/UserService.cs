@@ -323,6 +323,17 @@ namespace Shop_API.Logics.Services.AuthServices
 
             var roleIds = dto.RoleIds.Distinct().ToList();
 
+            var customerRoleId = await _context.Roles
+                .AsNoTracking()
+                .Where(r => r.Name == RoleNames.Customer)
+                .Select(r => (int?)r.Id)
+                .FirstOrDefaultAsync(cancellationToken);
+
+            if (customerRoleId.HasValue && roleIds.Count > 1)
+            {
+                roleIds.Remove(customerRoleId.Value);
+            }
+
             await using var transaction = await _context.Database.BeginTransactionAsync(cancellationToken);
 
             await LockUserAsync(id, cancellationToken);

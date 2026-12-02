@@ -10,6 +10,10 @@ namespace Shop_API.DTOs.OrderDTOs
         public decimal ShippingCost { get; set; }
 
         public decimal Total { get; set; }
+
+        public string? DiscountCode { get; set; }
+
+        public decimal DiscountAmount { get; set; }
     }
 
     public class CreateOrderDto
@@ -19,6 +23,9 @@ namespace Shop_API.DTOs.OrderDTOs
 
         [Required(ErrorMessage = "مبلغ نهایی (expectedTotal) الزامی است.")]
         public decimal? ExpectedTotal { get; set; }
+
+        [StringLength(32, ErrorMessage = "کد تخفیف معتبر نیست.")]
+        public string? DiscountCode { get; set; }
     }
 
     public class OrderSearchDto
@@ -69,6 +76,10 @@ namespace Shop_API.DTOs.OrderDTOs
 
         public decimal Total { get; set; }
 
+        public string? DiscountCode { get; set; }
+
+        public decimal DiscountAmount { get; set; }
+
         public string ReceiverName { get; set; } = null!;
 
         public string ReceiverPhone { get; set; } = null!;
@@ -117,6 +128,8 @@ namespace Shop_API.DTOs.OrderDTOs
         public string? VariantTitle { get; set; }
 
         public decimal UnitPrice { get; set; }
+
+        public decimal DiscountAmount { get; set; }
 
         public int Quantity { get; set; }
     }

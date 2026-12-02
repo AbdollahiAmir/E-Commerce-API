@@ -18,6 +18,8 @@ namespace Shop_API.Data.Seeding
         {
             await SeedRolesAsync(services);
 
+            await NormalizeCustomerRoleAsync(services);
+
             await SyncPermissionsAsync(services);
 
             await SeedAdminUserAsync(services);
@@ -48,6 +50,21 @@ namespace Shop_API.Data.Seeding
                     throw new InvalidOperationException($"ساخت نقش سیستمی {role.Name} ناموفق بود.");
                 }
             }
+        }
+
+        private static async Task NormalizeCustomerRoleAsync(IServiceProvider services)
+        {
+            var context = services.GetRequiredService<AppDbContext>();
+
+            var customerRoleId = await context.Roles
+                .Where(r => r.Name == RoleNames.Customer)
+                .Select(r => r.Id)
+                .FirstAsync();
+
+            await context.UserRoles
+                .Where(ur => ur.RoleId == customerRoleId
+                    && context.UserRoles.Any(other => other.UserId == ur.UserId && other.RoleId != customerRoleId))
+                .ExecuteDeleteAsync();
         }
 
         private static async Task SyncPermissionsAsync(IServiceProvider services)

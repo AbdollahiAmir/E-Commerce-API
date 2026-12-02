@@ -24,6 +24,8 @@ namespace Shop_API.Models.OrderModels
 
         public decimal UnitPrice { get; set; }
 
+        public decimal DiscountAmount { get; set; }
+
         public int Quantity { get; set; }
     }
 }

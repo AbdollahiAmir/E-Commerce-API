@@ -254,6 +254,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IPaymentService, PaymentService>();
         services.AddScoped<ISettingService, SettingService>();
         services.AddScoped<IReturnService, ReturnService>();
+        services.AddScoped<IDiscountService, DiscountService>();
         services.AddHostedService<OrderExpiryService>();
 
         // Background Services

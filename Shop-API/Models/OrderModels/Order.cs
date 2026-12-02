@@ -10,6 +10,12 @@
 
         public decimal ItemsTotal { get; set; }
 
+        public decimal DiscountAmount { get; set; }
+
+        public int? DiscountId { get; set; }
+
+        public string? DiscountCode { get; set; }
+
         public decimal ShippingCost { get; set; }
 
         public decimal Total { get; set; }

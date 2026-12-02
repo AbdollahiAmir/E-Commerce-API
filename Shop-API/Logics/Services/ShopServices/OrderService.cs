@@ -18,11 +18,13 @@ namespace Shop_API.Logics.Services.ShopServices
 
         private readonly AppDbContext _context;
         private readonly ISettingService _settings;
+        private readonly IDiscountService _discounts;
 
-        public OrderService(AppDbContext context, ISettingService settings)
+        public OrderService(AppDbContext context, ISettingService settings, IDiscountService discounts)
         {
             _context = context;
             _settings = settings;
+            _discounts = discounts;
         }
 
         private async Task RestoreCartAsync(int userId, int orderId, CancellationToken cancellationToken)
@@ -90,7 +92,7 @@ namespace Shop_API.Logics.Services.ShopServices
             return items;
         }
 
-        public async Task<CheckoutPreviewDto> PreviewAsync(int userId, int addressId, CancellationToken cancellationToken = default)
+        public async Task<CheckoutPreviewDto> PreviewAsync(int userId, int addressId, string? discountCode, CancellationToken cancellationToken = default)
         {
             var address = await GetDeliverableAddressAsync(userId, addressId, cancellationToken);
 
@@ -100,6 +102,8 @@ namespace Shop_API.Logics.Services.ShopServices
 
             var itemsTotal = 0m;
 
+            var lines = new List<DiscountLine>();
+
             foreach (var item in cart)
             {
                 if (!variants.TryGetValue(item.ProductVariantId, out var variant) || !variant.IsSellable || variant.Stock < item.Quantity)
@@ -108,13 +112,21 @@ namespace Shop_API.Logics.Services.ShopServices
                 }
 
                 itemsTotal += variant.Price * item.Quantity;
+
+                lines.Add(new DiscountLine(variant.Id, variant.ProductId, variant.Price, item.Quantity));
             }
+
+            var discount = await _discounts.ApplyAsync(userId, discountCode, lines, false, cancellationToken);
+
+            var discountAmount = discount?.Amount ?? 0m;
 
             return new CheckoutPreviewDto
             {
                 ItemsTotal = itemsTotal,
+                DiscountCode = discount?.Code,
+                DiscountAmount = discountAmount,
                 ShippingCost = address.City.ShippingCost,
-                Total = itemsTotal + address.City.ShippingCost
+                Total = itemsTotal - discountAmount + address.City.ShippingCost
             };
         }
 
@@ -190,7 +202,25 @@ namespace Shop_API.Logics.Services.ShopServices
 
             order.ItemsTotal = order.Items.Sum(i => i.UnitPrice * i.Quantity);
 
-            order.Total = order.ItemsTotal + order.ShippingCost;
+            var lines = order.Items
+                .Select(i => new DiscountLine(i.ProductVariantId!.Value, i.ProductId, i.UnitPrice, i.Quantity))
+                .ToList();
+
+            var discount = await _discounts.ApplyAsync(userId, dto.DiscountCode, lines, true, cancellationToken);
+
+            if (discount != null)
+            {
+                order.DiscountId = discount.DiscountId;
+                order.DiscountCode = discount.Code;
+                order.DiscountAmount = discount.Amount;
+
+                foreach (var item in order.Items)
+                {
+                    item.DiscountAmount = discount.LineAmounts.GetValueOrDefault(item.ProductVariantId!.Value);
+                }
+            }
+
+            order.Total = order.ItemsTotal - order.DiscountAmount + order.ShippingCost;
 
             if (order.Total != dto.ExpectedTotal)
             {
@@ -325,6 +355,8 @@ namespace Shop_API.Logics.Services.ShopServices
                 UserId = order.UserId,
                 Status = order.Status,
                 ItemsTotal = order.ItemsTotal,
+                DiscountCode = order.DiscountCode,
+                DiscountAmount = order.DiscountAmount,
                 ShippingCost = order.ShippingCost,
                 Total = order.Total,
                 ReceiverName = order.ReceiverName,
@@ -349,6 +381,7 @@ namespace Shop_API.Logics.Services.ShopServices
                     Sku = i.Sku,
                     VariantTitle = i.VariantTitle,
                     UnitPrice = i.UnitPrice,
+                    DiscountAmount = i.DiscountAmount,
                     Quantity = i.Quantity
                 }).ToList(),
                 Payments = order.Payments.OrderBy(p => p.Id).Select(p => new PaymentDto

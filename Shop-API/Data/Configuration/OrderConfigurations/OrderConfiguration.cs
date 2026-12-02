@@ -1,8 +1,10 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Shop_API.Models.AuthModels;
+using Shop_API.Models.DiscountModels;
 using Shop_API.Models.OrderModels;
 using Shop_API.Models.OrderModels.CartModels;
+using static Shop_API.Constants.Permissions;
 
 namespace Shop_API.Data.Configuration.OrderConfigurations
 {
@@ -37,6 +39,17 @@ namespace Shop_API.Data.Configuration.OrderConfigurations
             builder.Property(o => o.ShippingCost).HasPrecision(18, 2);
 
             builder.Property(o => o.Total).HasPrecision(18, 2);
+
+            builder.Property(o => o.DiscountAmount).HasPrecision(18, 2);
+
+            builder.Property(o => o.DiscountCode).HasMaxLength(32);
+
+            builder.HasIndex(o => new { o.DiscountId, o.UserId });
+
+            builder.HasOne<Discount>()
+                .WithMany()
+                .HasForeignKey(o => o.DiscountId)
+                .OnDelete(DeleteBehavior.Restrict);
 
             builder.Property(o => o.ReceiverName).IsRequired().HasMaxLength(100);
 
@@ -78,6 +91,8 @@ namespace Shop_API.Data.Configuration.OrderConfigurations
             builder.Property(i => i.VariantTitle).HasMaxLength(3000);
 
             builder.Property(i => i.UnitPrice).HasPrecision(18, 2);
+
+            builder.Property(i => i.DiscountAmount).HasPrecision(18, 2);
 
             builder.HasOne(i => i.Order)
                 .WithMany(o => o.Items)
