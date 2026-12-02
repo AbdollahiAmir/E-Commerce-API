@@ -582,6 +582,37 @@ namespace Shop_API.Logics.Services.MediaServices
             }
         }
 
+        public async Task<int> CleanupUnusedAsync(
+            TimeSpan olderThan,
+            CancellationToken cancellationToken = default)
+        {
+            var cutoff = DateTime.UtcNow - olderThan;
+
+            var ids = await _context.Media
+                .AsNoTracking()
+                .Where(m =>
+                    !m.IsUploading &&
+                    !m.IsDeleting &&
+                    m.CreatedAt < cutoff &&
+                    !m.BrandLogos.Any() &&
+                    !m.CategoryImages.Any() &&
+                    !m.ProductVariantImages.Any() &&
+                    !m.ProductImages.Any() &&
+                    !m.BlogCovers.Any() &&
+                    !m.BlogPostImages.Any())
+                .OrderBy(m => m.CreatedAt)
+                .Select(m => m.Id)
+                .Take(RecoveryBatchSize)
+                .ToListAsync(cancellationToken);
+
+            if (ids.Count > 0)
+            {
+                await DeleteIfUnusedAsync(ids);
+            }
+
+            return ids.Count;
+        }
+
         public async Task<int> RecoverPendingDeletionsAsync(
             CancellationToken cancellationToken = default)
         {

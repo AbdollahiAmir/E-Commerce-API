@@ -19,6 +19,12 @@ namespace Shop_API.Data.Configuration.BlogConfigurations
 
             builder.Property(p => p.Content).IsRequired();
 
+            builder.Property(p => p.PlainText).IsRequired();
+
+            builder.Property(p => p.CoverAlt).HasMaxLength(200);
+
+            builder.HasIndex(p => p.DeletedAt);
+
             builder.Property(p => p.RowVersion).IsRowVersion();
 
             builder.HasIndex(p => p.Slug).IsUnique();

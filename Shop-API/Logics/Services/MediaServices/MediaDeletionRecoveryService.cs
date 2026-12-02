@@ -1,4 +1,6 @@
-﻿using Shop_API.Logics.IServices.IMediaServices;
+﻿using Shop_API.Constants;
+using Shop_API.Logics.IServices.IMediaServices;
+using Shop_API.Logics.IServices.IShopServices;
 
 namespace Shop_API.Logics.Services.MediaServices
 {
@@ -9,6 +11,10 @@ namespace Shop_API.Logics.Services.MediaServices
 
         private static readonly TimeSpan Interval =
             TimeSpan.FromMinutes(1);
+
+        private const int CleanupEveryTicks = 30;
+
+        private int _tick;
 
         private readonly IServiceScopeFactory _scopeFactory;
         private readonly ILogger<MediaDeletionRecoveryService> _logger;
@@ -96,6 +102,41 @@ namespace Shop_API.Logics.Services.MediaServices
                 _logger.LogError(
                     exception,
                     "بازیابی حذف‌های ناقص ناموفق بود.");
+            }
+
+            if (_tick++ % CleanupEveryTicks != 0)
+            {
+                return;
+            }
+
+            try
+            {
+                var settings = scope.ServiceProvider.GetRequiredService<ISettingService>();
+
+                var hours = await settings.GetValueAsync(SettingKeys.UnusedMediaRetentionHours, cancellationToken);
+
+                if (hours > 0)
+                {
+                    var cleaned = await mediaService.CleanupUnusedAsync(TimeSpan.FromHours(hours), cancellationToken);
+
+                    if (cleaned > 0)
+                    {
+                        _logger.LogInformation(
+                            "{Count} رسانه‌ی بی‌استفاده پاک‌سازی شد.",
+                            cleaned);
+                    }
+                }
+            }
+            catch (OperationCanceledException)
+                when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception exception)
+            {
+                _logger.LogError(
+                    exception,
+                    "پاک‌سازی رسانه‌های بی‌استفاده ناموفق بود.");
             }
         }
     }

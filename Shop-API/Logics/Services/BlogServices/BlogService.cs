@@ -19,6 +19,8 @@ namespace Shop_API.Logics.Services.BlogServices
         private const int MaxBodyImages = 50;
         private const string NotFoundMessage = "مطلب مورد نظر یافت نشد.";
         private const string MediaDeletedMessage = "تصویر انتخاب‌شده هم‌زمان حذف شد. لطفاً دوباره تلاش کنید.";
+        private const string TrashedMessage = "این مطلب در سطل زباله است. ابتدا آن را بازیابی کنید.";
+        private const string OwnOnlyMessage = "شما فقط به مطالب خودتان دسترسی دارید.";
 
         private readonly AppDbContext _context;
         private readonly IMediaService _mediaService;
@@ -43,6 +45,13 @@ namespace Shop_API.Logics.Services.BlogServices
             return ids;
         }
 
+        private async Task<bool> HasPermissionAsync(int actorId, string permission, CancellationToken cancellationToken)
+        {
+            var access = await _access.GetAsync(actorId, cancellationToken);
+
+            return access is { IsActive: true } && access.Permissions.Contains(permission);
+        }
+
         private async Task EnsureCanModifyAsync(BlogPost post, int actorId, CancellationToken cancellationToken)
         {
             if (post.AuthorUserId == actorId)
@@ -50,21 +59,12 @@ namespace Shop_API.Logics.Services.BlogServices
                 return;
             }
 
-            var access = await _access.GetAsync(actorId, cancellationToken);
-
-            if (access is { IsActive: true } && access.Permissions.Contains(Permissions.Blog.ManageAll))
+            if (await HasPermissionAsync(actorId, Permissions.Blog.ManageAll, cancellationToken))
             {
                 return;
             }
 
-            throw new ForbiddenException("شما فقط به مطالب خودتان دسترسی دارید.");
-        }
-
-        private async Task<bool> HasPermissionAsync(int actorId, string permission, CancellationToken cancellationToken)
-        {
-            var access = await _access.GetAsync(actorId, cancellationToken);
-
-            return access is { IsActive: true } && access.Permissions.Contains(permission);
+            throw new ForbiddenException(OwnOnlyMessage);
         }
 
         private async Task<bool> SlugTakenAsync(string candidate, int exceptPostId, CancellationToken cancellationToken)
@@ -129,7 +129,7 @@ namespace Shop_API.Logics.Services.BlogServices
             return string.IsNullOrEmpty(text) ? null : text;
         }
 
-        private static (string Title, string? Summary, string Content, List<Guid> Images) Prepare(SaveBlogPostDto dto)
+        private static (string Title, string? Summary, string Content, List<Guid> Images, string PlainText, string? CoverAlt) Prepare(SaveBlogPostDto dto)
         {
             var title = dto.Title?.Trim() ?? string.Empty;
 
@@ -145,12 +145,19 @@ namespace Shop_API.Logics.Services.BlogServices
                 throw new ArgumentException("متن مطلب الزامی است.");
             }
 
-            return (title, Clean(dto.Summary), content, ExtractImages(content));
+            var coverAlt = Clean(dto.CoverAlt);
+
+            if (dto.CoverMediaId.HasValue && coverAlt == null)
+            {
+                throw new ArgumentException("متن جایگزین (alt) تصویر شاخص الزامی است.");
+            }
+
+            return (title, Clean(dto.Summary), content, ExtractImages(content), HtmlContentSanitizer.ToPlainText(content), dto.CoverMediaId.HasValue ? coverAlt : null);
         }
 
         public async Task<BlogPostDto> CreateAsync(int actorId, SaveBlogPostDto dto, CancellationToken cancellationToken = default)
         {
-            var (title, summary, content, images) = Prepare(dto);
+            var (title, summary, content, images, plainText, coverAlt) = Prepare(dto);
 
             await using var transaction = await _context.Database.BeginTransactionAsync(cancellationToken);
 
@@ -175,8 +182,10 @@ namespace Shop_API.Logics.Services.BlogServices
                 Slug = slug,
                 Summary = summary,
                 Content = content,
+                PlainText = plainText,
                 Status = BlogPostStatus.Draft,
                 CoverMediaId = dto.CoverMediaId,
+                CoverAlt = coverAlt,
                 AuthorUserId = actorId,
                 CreatedAt = DateTime.UtcNow,
                 Images = images.Select(id => new BlogPostImage { MediaId = id }).ToList()
@@ -188,12 +197,12 @@ namespace Shop_API.Logics.Services.BlogServices
 
             await transaction.CommitAsync(cancellationToken);
 
-            return await GetByIdAsync(post.Id, cancellationToken);
+            return await GetDtoAsync(post.Id, cancellationToken);
         }
 
         public async Task<BlogPostDto> EditAsync(int actorId, int id, EditBlogPostDto dto, CancellationToken cancellationToken = default)
         {
-            var (title, summary, content, images) = Prepare(dto);
+            var (title, summary, content, images, plainText, coverAlt) = Prepare(dto);
 
             List<Guid> removed;
 
@@ -202,6 +211,11 @@ namespace Shop_API.Logics.Services.BlogServices
                 var post = await LoadForUpdateAsync(id, cancellationToken);
 
                 await EnsureCanModifyAsync(post, actorId, cancellationToken);
+
+                if (post.DeletedAt != null)
+                {
+                    throw new ConflictException(TrashedMessage);
+                }
 
                 RowVersionGuard.EnsureCurrent(post.RowVersion, dto.RowVersion);
 
@@ -234,7 +248,9 @@ namespace Shop_API.Logics.Services.BlogServices
                 post.Title = title;
                 post.Summary = summary;
                 post.Content = content;
+                post.PlainText = plainText;
                 post.CoverMediaId = dto.CoverMediaId;
+                post.CoverAlt = coverAlt;
 
                 if (!string.IsNullOrWhiteSpace(dto.Slug))
                 {
@@ -282,7 +298,7 @@ namespace Shop_API.Logics.Services.BlogServices
                 await _mediaService.DeleteIfUnusedAsync(removed);
             }
 
-            return await GetByIdAsync(id, cancellationToken);
+            return await GetDtoAsync(id, cancellationToken);
         }
 
         private async Task<BlogPostDto> ChangeStatusAsync(int actorId, int id, BlogPostStatus target, CancellationToken cancellationToken)
@@ -292,6 +308,11 @@ namespace Shop_API.Logics.Services.BlogServices
                 var post = await LoadForUpdateAsync(id, cancellationToken);
 
                 await EnsureCanModifyAsync(post, actorId, cancellationToken);
+
+                if (post.DeletedAt != null)
+                {
+                    throw new ConflictException(TrashedMessage);
+                }
 
                 if (post.Status == target)
                 {
@@ -318,7 +339,7 @@ namespace Shop_API.Logics.Services.BlogServices
                 await transaction.CommitAsync(cancellationToken);
             }
 
-            return await GetByIdAsync(id, cancellationToken);
+            return await GetDtoAsync(id, cancellationToken);
         }
 
         public Task<BlogPostDto> PublishAsync(int actorId, int id, CancellationToken cancellationToken = default)
@@ -329,6 +350,54 @@ namespace Shop_API.Logics.Services.BlogServices
 
         public async Task DeleteAsync(int actorId, int id, CancellationToken cancellationToken = default)
         {
+            await using var transaction = await _context.Database.BeginTransactionAsync(cancellationToken);
+
+            var post = await LoadForUpdateAsync(id, cancellationToken);
+
+            await EnsureCanModifyAsync(post, actorId, cancellationToken);
+
+            if (post.DeletedAt != null)
+            {
+                throw new ConflictException("این مطلب قبلاً به سطل زباله منتقل شده است.");
+            }
+
+            var now = DateTime.UtcNow;
+
+            post.DeletedAt = now;
+            post.Status = BlogPostStatus.Draft;
+            post.UpdatedAt = now;
+
+            await SaveAsync(cancellationToken);
+
+            await transaction.CommitAsync(cancellationToken);
+        }
+
+        public async Task<BlogPostDto> RestoreAsync(int actorId, int id, CancellationToken cancellationToken = default)
+        {
+            await using (var transaction = await _context.Database.BeginTransactionAsync(cancellationToken))
+            {
+                var post = await LoadForUpdateAsync(id, cancellationToken);
+
+                await EnsureCanModifyAsync(post, actorId, cancellationToken);
+
+                if (post.DeletedAt == null)
+                {
+                    throw new ConflictException("این مطلب در سطل زباله نیست.");
+                }
+
+                post.DeletedAt = null;
+                post.UpdatedAt = DateTime.UtcNow;
+
+                await SaveAsync(cancellationToken);
+
+                await transaction.CommitAsync(cancellationToken);
+            }
+
+            return await GetDtoAsync(id, cancellationToken);
+        }
+
+        public async Task PermanentDeleteAsync(int actorId, int id, CancellationToken cancellationToken = default)
+        {
             List<Guid> mediaIds;
 
             await using (var transaction = await _context.Database.BeginTransactionAsync(cancellationToken))
@@ -336,6 +405,11 @@ namespace Shop_API.Logics.Services.BlogServices
                 var post = await LoadForUpdateAsync(id, cancellationToken);
 
                 await EnsureCanModifyAsync(post, actorId, cancellationToken);
+
+                if (post.DeletedAt == null)
+                {
+                    throw new ConflictException("ابتدا مطلب را به سطل زباله منتقل کنید.");
+                }
 
                 mediaIds = post.Images.Select(i => i.MediaId).ToList();
 
@@ -357,17 +431,23 @@ namespace Shop_API.Logics.Services.BlogServices
             }
         }
 
-        public async Task<PagedResult<BlogPostListDto>> GetPagedAsync(int page, int pageSize, string? search, BlogPostStatus? status, int? authorId, CancellationToken cancellationToken = default)
+        public async Task<PagedResult<BlogPostListDto>> GetPagedAsync(int actorId, int page, int pageSize, string? search, BlogPostStatus? status, bool mine, bool trash, CancellationToken cancellationToken = default)
         {
             var skip = ShopHelpers.ToSkip(page, pageSize);
 
+            var onlyOwn = mine || !await HasPermissionAsync(actorId, Permissions.Blog.ManageAll, cancellationToken);
+
             var query = _context.BlogPosts.AsNoTracking();
+
+            query = trash
+                ? query.Where(p => p.DeletedAt != null)
+                : query.Where(p => p.DeletedAt == null);
 
             var term = search?.Trim();
 
             if (!string.IsNullOrEmpty(term))
             {
-                query = query.Where(p => p.Title.Contains(term) || p.Slug.Contains(term));
+                query = query.Where(p => p.Title.Contains(term) || p.Slug.Contains(term) || (p.Summary != null && p.Summary.Contains(term)));
             }
 
             if (status.HasValue)
@@ -375,9 +455,9 @@ namespace Shop_API.Logics.Services.BlogServices
                 query = query.Where(p => p.Status == status.Value);
             }
 
-            if (authorId.HasValue)
+            if (onlyOwn)
             {
-                query = query.Where(p => p.AuthorUserId == authorId.Value);
+                query = query.Where(p => p.AuthorUserId == actorId);
             }
 
             var totalCount = await query.CountAsync(cancellationToken);
@@ -398,6 +478,7 @@ namespace Shop_API.Logics.Services.BlogServices
                     AuthorUserId = p.AuthorUserId,
                     AuthorName = _context.Users.Where(u => u.Id == p.AuthorUserId).Select(u => u.FullName).FirstOrDefault(),
                     PublishedAt = p.PublishedAt,
+                    DeletedAt = p.DeletedAt,
                     CreatedAt = p.CreatedAt,
                     UpdatedAt = p.UpdatedAt
                 })
@@ -412,7 +493,19 @@ namespace Shop_API.Logics.Services.BlogServices
             };
         }
 
-        public async Task<BlogPostDto> GetByIdAsync(int id, CancellationToken cancellationToken = default)
+        public async Task<BlogPostDto> GetByIdAsync(int actorId, int id, CancellationToken cancellationToken = default)
+        {
+            var result = await GetDtoAsync(id, cancellationToken);
+
+            if (result.AuthorUserId != actorId && !await HasPermissionAsync(actorId, Permissions.Blog.ManageAll, cancellationToken))
+            {
+                throw new ForbiddenException(OwnOnlyMessage);
+            }
+
+            return result;
+        }
+
+        private async Task<BlogPostDto> GetDtoAsync(int id, CancellationToken cancellationToken)
         {
             var result = await _context.BlogPosts
                 .AsNoTracking()
@@ -426,9 +519,11 @@ namespace Shop_API.Logics.Services.BlogServices
                     Content = p.Content,
                     Status = p.Status,
                     CoverMediaId = p.CoverMediaId,
+                    CoverAlt = p.CoverAlt,
                     AuthorUserId = p.AuthorUserId,
                     AuthorName = _context.Users.Where(u => u.Id == p.AuthorUserId).Select(u => u.FullName).FirstOrDefault(),
                     PublishedAt = p.PublishedAt,
+                    DeletedAt = p.DeletedAt,
                     CreatedAt = p.CreatedAt,
                     UpdatedAt = p.UpdatedAt,
                     RowVersion = p.RowVersion,
@@ -448,13 +543,13 @@ namespace Shop_API.Logics.Services.BlogServices
 
             var query = _context.BlogPosts
                 .AsNoTracking()
-                .Where(p => p.Status == BlogPostStatus.Published && p.PublishedAt <= now);
+                .Where(p => p.DeletedAt == null && p.Status == BlogPostStatus.Published && p.PublishedAt <= now);
 
             var term = search?.Trim();
 
             if (!string.IsNullOrEmpty(term))
             {
-                query = query.Where(p => p.Title.Contains(term));
+                query = query.Where(p => p.Title.Contains(term) || (p.Summary != null && p.Summary.Contains(term)) || p.PlainText.Contains(term));
             }
 
             var totalCount = await query.CountAsync(cancellationToken);
@@ -470,6 +565,7 @@ namespace Shop_API.Logics.Services.BlogServices
                     Slug = p.Slug,
                     Summary = p.Summary,
                     CoverMediaId = p.CoverMediaId,
+                    CoverAlt = p.CoverAlt,
                     AuthorName = _context.Users.Where(u => u.Id == p.AuthorUserId).Select(u => u.FullName).FirstOrDefault(),
                     PublishedAt = p.PublishedAt!.Value
                 })
@@ -502,7 +598,7 @@ namespace Shop_API.Logics.Services.BlogServices
 
             var result = await _context.BlogPosts
                 .AsNoTracking()
-                .Where(p => p.Id == postId && p.Status == BlogPostStatus.Published && p.PublishedAt <= now)
+                .Where(p => p.Id == postId && p.DeletedAt == null && p.Status == BlogPostStatus.Published && p.PublishedAt <= now)
                 .Select(p => new PublicBlogPostDto
                 {
                     Title = p.Title,
@@ -510,6 +606,7 @@ namespace Shop_API.Logics.Services.BlogServices
                     Summary = p.Summary,
                     Content = p.Content,
                     CoverMediaId = p.CoverMediaId,
+                    CoverAlt = p.CoverAlt,
                     AuthorName = _context.Users.Where(u => u.Id == p.AuthorUserId).Select(u => u.FullName).FirstOrDefault(),
                     PublishedAt = p.PublishedAt!.Value,
                     ImageMediaIds = p.Images.Select(i => i.MediaId).ToList()

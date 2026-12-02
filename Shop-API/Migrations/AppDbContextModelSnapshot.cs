@@ -347,11 +347,22 @@ namespace Shop_API.Migrations
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<string>("CoverAlt")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
                     b.Property<Guid?>("CoverMediaId")
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("PlainText")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
 
                     b.Property<DateTime?>("PublishedAt")
                         .HasColumnType("datetime2");
@@ -388,6 +399,8 @@ namespace Shop_API.Migrations
 
                     b.HasIndex("CoverMediaId");
 
+                    b.HasIndex("DeletedAt");
+
                     b.HasIndex("Slug")
                         .IsUnique();
 
@@ -409,6 +422,35 @@ namespace Shop_API.Migrations
                     b.HasIndex("MediaId");
 
                     b.ToTable("BlogPostImages", (string)null);
+                });
+
+            modelBuilder.Entity("Shop_API.Models.BlogModels.BlogPostSlug", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("BlogPostId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Slug")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BlogPostId");
+
+                    b.HasIndex("Slug")
+                        .IsUnique();
+
+                    b.ToTable("BlogPostSlugs", (string)null);
                 });
 
             modelBuilder.Entity("Shop_API.Models.DiscountModels.Discount", b =>
@@ -1694,6 +1736,17 @@ namespace Shop_API.Migrations
                     b.Navigation("Media");
                 });
 
+            modelBuilder.Entity("Shop_API.Models.BlogModels.BlogPostSlug", b =>
+                {
+                    b.HasOne("Shop_API.Models.BlogModels.BlogPost", "BlogPost")
+                        .WithMany("OldSlugs")
+                        .HasForeignKey("BlogPostId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("BlogPost");
+                });
+
             modelBuilder.Entity("Shop_API.Models.DiscountModels.Discount", b =>
                 {
                     b.HasOne("Shop_API.Models.AuthModels.ApplicationUser", null)
@@ -2014,6 +2067,8 @@ namespace Shop_API.Migrations
             modelBuilder.Entity("Shop_API.Models.BlogModels.BlogPost", b =>
                 {
                     b.Navigation("Images");
+
+                    b.Navigation("OldSlugs");
                 });
 
             modelBuilder.Entity("Shop_API.Models.DiscountModels.Discount", b =>

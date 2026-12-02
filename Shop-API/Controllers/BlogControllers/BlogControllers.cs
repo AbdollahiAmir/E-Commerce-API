@@ -1,5 +1,6 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Shop_API.Authorization;
 using Shop_API.Constants;
 using Shop_API.DTOs.BlogDTOs;
@@ -20,13 +21,13 @@ namespace Shop_API.Controllers.BlogControllers
 
         [HttpGet]
         [HasPermission(Permissions.Blog.View)]
-        public async Task<ActionResult<PagedResult<BlogPostListDto>>> GetPaged([FromQuery] int page = 1, [FromQuery] int pageSize = 20, [FromQuery] string? search = null, [FromQuery] BlogPostStatus? status = null, [FromQuery] bool mine = false, CancellationToken cancellationToken = default)
-            => Ok(await _service.GetPagedAsync(page, pageSize, search, status, mine ? User.GetUserId() : null, cancellationToken));
+        public async Task<ActionResult<PagedResult<BlogPostListDto>>> GetPaged([FromQuery] int page = 1, [FromQuery] int pageSize = 20, [FromQuery] string? search = null, [FromQuery] BlogPostStatus? status = null, [FromQuery] bool mine = false, [FromQuery] bool trash = false, CancellationToken cancellationToken = default)
+            => Ok(await _service.GetPagedAsync(User.GetUserId(), page, pageSize, search, status, mine, trash, cancellationToken));
 
         [HttpGet("{id:int}")]
         [HasPermission(Permissions.Blog.View)]
         public async Task<ActionResult<BlogPostDto>> GetById(int id, CancellationToken cancellationToken)
-            => Ok(await _service.GetByIdAsync(id, cancellationToken));
+            => Ok(await _service.GetByIdAsync(User.GetUserId(), id, cancellationToken));
 
         [HttpPost]
         [HasPermission(Permissions.Blog.Create)]
@@ -60,11 +61,26 @@ namespace Shop_API.Controllers.BlogControllers
 
             return NoContent();
         }
+
+        [HttpPost("{id:int}/restore")]
+        [HasPermission(Permissions.Blog.Delete)]
+        public async Task<ActionResult<BlogPostDto>> Restore(int id, CancellationToken cancellationToken)
+            => Ok(await _service.RestoreAsync(User.GetUserId(), id, cancellationToken));
+
+        [HttpDelete("{id:int}/permanent")]
+        [HasPermission(Permissions.Blog.Delete)]
+        public async Task<IActionResult> PermanentDelete(int id, CancellationToken cancellationToken)
+        {
+            await _service.PermanentDeleteAsync(User.GetUserId(), id, cancellationToken);
+
+            return NoContent();
+        }
     }
 
     [Route("api/blog")]
     [ApiController]
     [AllowAnonymous]
+    [EnableRateLimiting(RateLimitPolicies.Public)]
     public class BlogController : ControllerBase
     {
         private readonly IBlogService _service;
@@ -72,10 +88,12 @@ namespace Shop_API.Controllers.BlogControllers
         public BlogController(IBlogService service) => _service = service;
 
         [HttpGet]
+        [ResponseCache(Duration = 60, Location = ResponseCacheLocation.Any)]
         public async Task<ActionResult<PagedResult<PublicBlogPostListDto>>> GetPublished([FromQuery] int page = 1, [FromQuery] int pageSize = 12, [FromQuery] string? search = null, CancellationToken cancellationToken = default)
             => Ok(await _service.GetPublishedPagedAsync(page, pageSize, search, cancellationToken));
 
         [HttpGet("{slug}")]
+        [ResponseCache(Duration = 60, Location = ResponseCacheLocation.Any)]
         public async Task<ActionResult<PublicBlogPostDto>> GetBySlug(string slug, CancellationToken cancellationToken)
             => Ok(await _service.GetPublishedBySlugAsync(slug, cancellationToken));
     }

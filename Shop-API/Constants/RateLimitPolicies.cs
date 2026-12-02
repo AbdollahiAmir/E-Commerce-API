@@ -7,5 +7,7 @@
         public const string Checkout = "checkout";
 
         public const string Returns = "returns";
+
+        public const string Public = "public";
     }
 }

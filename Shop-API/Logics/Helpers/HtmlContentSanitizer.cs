@@ -20,6 +20,10 @@ namespace Shop_API.Logics.Helpers
 
         private static readonly Regex MediaSource = new(@"\bsrc=""media:([0-9a-fA-F\-]{36})""", RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
+        private static readonly Regex AltText = new(@"\balt=""([^""]*)""", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+        private static readonly Regex BlockEnd = new(@"<(br|/p|/div|/li|/h[1-6]|/tr|/td|/th|/blockquote|/figcaption)\b[^>]*>", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
         public static string Clean(string? html)
         {
             var sanitizer = new HtmlSanitizer();
@@ -54,6 +58,13 @@ namespace Shop_API.Logics.Helpers
                 {
                     throw new ArgumentException("تصاویر داخل متن باید از کتابخانه‌ی مدیا انتخاب شوند.");
                 }
+
+                var alt = AltText.Match(tag.Value);
+
+                if (!alt.Success || alt.Groups[1].Value.Trim().Length == 0)
+                {
+                    throw new ArgumentException("برای همه‌ی تصاویر داخل متن، متن جایگزین (alt) الزامی است.");
+                }
             }
 
             return clean;
@@ -82,6 +93,15 @@ namespace Shop_API.Logics.Helpers
         public static string ResolveMedia(string cleanHtml)
         {
             return MediaSource.Replace(cleanHtml, match => $"src=\"/api/media/{match.Groups[1].Value}/file\"");
+        }
+
+        public static string ToPlainText(string cleanHtml)
+        {
+            var spaced = BlockEnd.Replace(cleanHtml, " ");
+
+            var text = System.Net.WebUtility.HtmlDecode(Regex.Replace(spaced, "<[^>]*>", " "));
+
+            return Regex.Replace(text, @"\s+", " ").Trim();
         }
 
         public static bool HasVisibleContent(string cleanHtml)

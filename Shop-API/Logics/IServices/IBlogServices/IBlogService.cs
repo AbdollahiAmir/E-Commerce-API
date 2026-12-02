@@ -16,9 +16,13 @@ namespace Shop_API.Logics.IServices.IBlogServices
 
         Task DeleteAsync(int actorId, int id, CancellationToken cancellationToken = default);
 
-        Task<PagedResult<BlogPostListDto>> GetPagedAsync(int page, int pageSize, string? search, BlogPostStatus? status, int? authorId, CancellationToken cancellationToken = default);
+        Task<BlogPostDto> RestoreAsync(int actorId, int id, CancellationToken cancellationToken = default);
 
-        Task<BlogPostDto> GetByIdAsync(int id, CancellationToken cancellationToken = default);
+        Task PermanentDeleteAsync(int actorId, int id, CancellationToken cancellationToken = default);
+
+        Task<PagedResult<BlogPostListDto>> GetPagedAsync(int actorId, int page, int pageSize, string? search, BlogPostStatus? status, bool mine, bool trash, CancellationToken cancellationToken = default);
+
+        Task<BlogPostDto> GetByIdAsync(int actorId, int id, CancellationToken cancellationToken = default);
 
         Task<PagedResult<PublicBlogPostListDto>> GetPublishedPagedAsync(int page, int pageSize, string? search, CancellationToken cancellationToken = default);
 

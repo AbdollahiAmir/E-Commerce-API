@@ -209,6 +209,16 @@ public static class ServiceCollectionExtensions
                         QueueLimit = 0
                     }));
 
+            options.AddPolicy(RateLimitPolicies.Public, httpContext =>
+                RateLimitPartition.GetFixedWindowLimiter(
+                    PartitionKey(httpContext),
+                    _ => new FixedWindowRateLimiterOptions
+                    {
+                        PermitLimit = 120,
+                        Window = TimeSpan.FromMinutes(1),
+                        QueueLimit = 0
+                    }));
+
             options.AddPolicy(RateLimitPolicies.Returns, httpContext =>
                 RateLimitPartition.GetFixedWindowLimiter(
                     PartitionKey(httpContext),

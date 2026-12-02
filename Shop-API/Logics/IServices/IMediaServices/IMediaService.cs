@@ -34,5 +34,9 @@ namespace Shop_API.Logics.IServices.IMediaServices
 
         Task<int> RecoverPendingUploadsAsync(
             CancellationToken cancellationToken = default);
+
+        Task<int> CleanupUnusedAsync(
+            TimeSpan olderThan,
+            CancellationToken cancellationToken = default);
     }
 }

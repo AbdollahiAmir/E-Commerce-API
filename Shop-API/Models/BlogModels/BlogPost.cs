@@ -16,6 +16,12 @@ namespace Shop_API.Models.BlogModels
 
         public BlogPostStatus Status { get; set; } = BlogPostStatus.Draft;
 
+        public string PlainText { get; set; } = string.Empty;
+
+        public string? CoverAlt { get; set; }
+
+        public DateTime? DeletedAt { get; set; }
+
         public Guid? CoverMediaId { get; set; }
 
         public Media? CoverMedia { get; set; }

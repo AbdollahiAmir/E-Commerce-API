@@ -20,6 +20,9 @@ namespace Shop_API.DTOs.BlogDTOs
         public string Content { get; set; } = null!;
 
         public Guid? CoverMediaId { get; set; }
+
+        [StringLength(200, ErrorMessage = "متن جایگزین تصویر شاخص نباید بیشتر از ۲۰۰ کاراکتر باشد.")]
+        public string? CoverAlt { get; set; }
     }
 
     public class EditBlogPostDto : SaveBlogPostDto
@@ -48,6 +51,8 @@ namespace Shop_API.DTOs.BlogDTOs
 
         public DateTime? PublishedAt { get; set; }
 
+        public DateTime? DeletedAt { get; set; }
+
         public DateTime CreatedAt { get; set; }
 
         public DateTime? UpdatedAt { get; set; }
@@ -56,6 +61,8 @@ namespace Shop_API.DTOs.BlogDTOs
     public class BlogPostDto : BlogPostListDto
     {
         public string Content { get; set; } = null!;
+
+        public string? CoverAlt { get; set; }
 
         public List<Guid> ImageMediaIds { get; set; } = [];
 
@@ -71,6 +78,8 @@ namespace Shop_API.DTOs.BlogDTOs
         public string? Summary { get; set; }
 
         public Guid? CoverMediaId { get; set; }
+
+        public string? CoverAlt { get; set; }
 
         public string? AuthorName { get; set; }
 
