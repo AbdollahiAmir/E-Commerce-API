@@ -160,6 +160,21 @@ namespace Shop_API.Logics.Services.ShopServices
 
             var isAdmin = userId == null;
 
+            var names = new Dictionary<int, string>();
+
+            if (isAdmin)
+            {
+                var userIds = new[] { request.ClosedByUserId, request.ReviewedByUserId, request.ReceivedByUserId, request.RefundedByUserId }
+                    .OfType<int>()
+                    .Distinct()
+                    .ToList();
+
+                names = await _context.Users
+                    .AsNoTracking()
+                    .Where(u => userIds.Contains(u.Id))
+                    .ToDictionaryAsync(u => u.Id, u => u.FullName, cancellationToken);
+            }
+
             return new ReturnDto
             {
                 Id = request.Id,
@@ -176,12 +191,16 @@ namespace Shop_API.Logics.Services.ShopServices
                 RefundAmount = request.RefundAmount,
                 RefundReference = request.RefundReference,
                 ClosedByUserId = isAdmin ? request.ClosedByUserId : null,
+                ClosedByName = request.ClosedByUserId is int closedBy ? names.GetValueOrDefault(closedBy) : null,
                 ClosedAt = request.ClosedAt,
                 ReviewedByUserId = isAdmin ? request.ReviewedByUserId : null,
+                ReviewedByName = request.ReviewedByUserId is int reviewedBy ? names.GetValueOrDefault(reviewedBy) : null,
                 ReviewedAt = request.ReviewedAt,
                 ReceivedByUserId = isAdmin ? request.ReceivedByUserId : null,
+                ReceivedByName = request.ReceivedByUserId is int receivedBy ? names.GetValueOrDefault(receivedBy) : null,
                 ReceivedAt = request.ReceivedAt,
                 RefundedByUserId = isAdmin ? request.RefundedByUserId : null,
+                RefundedByName = request.RefundedByUserId is int refundedBy ? names.GetValueOrDefault(refundedBy) : null,
                 RefundedAt = request.RefundedAt,
                 CreatedAt = request.CreatedAt,
                 RowVersion = request.RowVersion,

@@ -1,5 +1,6 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Shop_API.Authorization;
 using Shop_API.Constants;
 using Shop_API.DTOs.MediaDTOs;
@@ -19,6 +20,7 @@ namespace Shop_API.Controllers.ShopControllers
         public ReturnsController(IReturnService service) => _service = service;
 
         [HttpPost("api/orders/{orderId:int}/returns")]
+        [EnableRateLimiting(RateLimitPolicies.Returns)]
         public async Task<ActionResult<ReturnDto>> Create(int orderId, [FromBody] CreateReturnDto request, CancellationToken cancellationToken)
         {
             var result = await _service.CreateAsync(User.GetUserId(), orderId, request, cancellationToken);

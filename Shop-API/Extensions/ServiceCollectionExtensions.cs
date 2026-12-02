@@ -26,6 +26,15 @@ namespace Shop_API.Extensions;
 
 public static class ServiceCollectionExtensions
 {
+    private static string PartitionKey(HttpContext httpContext)
+    {
+        var userId = httpContext.User.FindFirst("sub")?.Value;
+
+        return userId != null
+            ? $"user:{userId}"
+            : $"ip:{httpContext.Connection.RemoteIpAddress}";
+    }
+
     public static IServiceCollection AddApplicationServices(
         this IServiceCollection services,
         IConfiguration configuration,
@@ -187,6 +196,26 @@ public static class ServiceCollectionExtensions
                         Window = TimeSpan.FromMinutes(1),
                         QueueLimit = 0
                     }));
+
+            options.AddPolicy(RateLimitPolicies.Checkout, httpContext =>
+                RateLimitPartition.GetFixedWindowLimiter(
+                    PartitionKey(httpContext),
+                    _ => new FixedWindowRateLimiterOptions
+                    {
+                        PermitLimit = 10,
+                        Window = TimeSpan.FromMinutes(1),
+                        QueueLimit = 0
+                    }));
+
+            options.AddPolicy(RateLimitPolicies.Returns, httpContext =>
+                RateLimitPartition.GetFixedWindowLimiter(
+                    PartitionKey(httpContext),
+                    _ => new FixedWindowRateLimiterOptions
+                    {
+                        PermitLimit = 5,
+                        Window = TimeSpan.FromMinutes(1),
+                        QueueLimit = 0
+                    }));
         });
 
         // Application Services
@@ -210,11 +239,6 @@ public static class ServiceCollectionExtensions
         services.AddHostedService<MediaDeletionRecoveryService>();
 
         // Shop
-        services.AddOptions<OrderOptions>()
-            .Bind(configuration.GetSection(OrderOptions.SectionName))
-            .ValidateDataAnnotations()
-            .ValidateOnStart();
-
         services.AddOptions<ZarinpalOptions>()
             .Bind(configuration.GetSection(ZarinpalOptions.SectionName))
             .ValidateDataAnnotations()

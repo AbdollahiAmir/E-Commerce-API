@@ -1,5 +1,4 @@
 ﻿using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Options;
 using Shop_API.Constants;
 using Shop_API.Data;
 using Shop_API.DTOs.MediaDTOs;
@@ -10,7 +9,6 @@ using Shop_API.Logics.IServices.IShopServices;
 using Shop_API.Models.OrderModels;
 using Shop_API.Models.OrderModels.CartModels;
 using Shop_API.Models.ShippingModels;
-using Shop_API.Options;
 
 namespace Shop_API.Logics.Services.ShopServices
 {
@@ -19,13 +17,11 @@ namespace Shop_API.Logics.Services.ShopServices
         private const string NotFoundMessage = "سفارش مورد نظر یافت نشد.";
 
         private readonly AppDbContext _context;
-        private readonly OrderOptions _options;
         private readonly ISettingService _settings;
 
-        public OrderService(AppDbContext context, IOptions<OrderOptions> options, ISettingService settings)
+        public OrderService(AppDbContext context, ISettingService settings)
         {
             _context = context;
-            _options = options.Value;
             _settings = settings;
         }
 
@@ -130,9 +126,13 @@ namespace Shop_API.Logics.Services.ShopServices
 
             var now = DateTime.UtcNow;
 
+            var paymentWindow = await _settings.GetValueAsync(SettingKeys.PaymentWindowMinutes, cancellationToken);
+
             var pending = await _context.Orders.CountAsync(o => o.UserId == userId && o.Status == OrderStatus.PendingPayment, cancellationToken);
 
-            if (pending >= _options.MaxPendingOrdersPerUser)
+            var maxPending = await _settings.GetValueAsync(SettingKeys.MaxPendingOrdersPerUser, cancellationToken);
+
+            if (pending >= maxPending)
             {
                 throw new ConflictException("چند سفارش پرداخت‌نشده دارید. ابتدا آن‌ها را پرداخت یا لغو کنید.");
             }
@@ -169,7 +169,7 @@ namespace Shop_API.Logics.Services.ShopServices
                 AddressLine = address.Line,
                 ShippingCost = address.City.ShippingCost,
                 CreatedAt = now,
-                ExpiresAt = now.AddMinutes(_options.PaymentWindowMinutes)
+                ExpiresAt = now.AddMinutes(paymentWindow)
             };
 
             foreach (var item in cart)

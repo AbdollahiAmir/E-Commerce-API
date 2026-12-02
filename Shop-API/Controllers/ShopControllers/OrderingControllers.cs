@@ -1,5 +1,6 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.Options;
 using Shop_API.Authorization;
@@ -67,6 +68,7 @@ namespace Shop_API.Controllers.ShopControllers
             => Ok(await _orderService.PreviewAsync(User.GetUserId(), addressId, cancellationToken));
 
         [HttpPost]
+        [EnableRateLimiting(RateLimitPolicies.Checkout)]
         public async Task<ActionResult<OrderDto>> Create([FromBody] CreateOrderDto request, CancellationToken cancellationToken)
         {
             var result = await _orderService.CreateAsync(User.GetUserId(), request, cancellationToken);
@@ -87,6 +89,7 @@ namespace Shop_API.Controllers.ShopControllers
             => Ok(await _orderService.CancelByCustomerAsync(User.GetUserId(), id, cancellationToken));
 
         [HttpPost("{id:int}/pay")]
+        [EnableRateLimiting(RateLimitPolicies.Checkout)]
         public async Task<ActionResult<StartPaymentDto>> Pay(int id, CancellationToken cancellationToken)
             => Ok(await _paymentService.StartAsync(User.GetUserId(), id, cancellationToken));
     }

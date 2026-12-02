@@ -117,17 +117,25 @@ namespace Shop_API.DTOs.ReturnDTOs
 
         public int? ClosedByUserId { get; set; }
 
+        public string? ClosedByName { get; set; }
+
         public DateTime? ClosedAt { get; set; }
 
         public int? ReviewedByUserId { get; set; }
+
+        public string? ReviewedByName { get; set; }
 
         public DateTime? ReviewedAt { get; set; }
 
         public int? ReceivedByUserId { get; set; }
 
+        public string? ReceivedByName { get; set; }
+
         public DateTime? ReceivedAt { get; set; }
 
         public int? RefundedByUserId { get; set; }
+
+        public string? RefundedByName { get; set; }
 
         public DateTime? RefundedAt { get; set; }
 
