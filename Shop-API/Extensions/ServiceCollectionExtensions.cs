@@ -11,10 +11,12 @@ using Shop_API.Constants;
 using Shop_API.Data;
 using Shop_API.Handlers;
 using Shop_API.Logics.IServices.IAuthServices;
+using Shop_API.Logics.IServices.IBlogServices;
 using Shop_API.Logics.IServices.IMediaServices;
 using Shop_API.Logics.IServices.IProductServices;
 using Shop_API.Logics.IServices.IShopServices;
 using Shop_API.Logics.Services.AuthServices;
+using Shop_API.Logics.Services.BlogServices;
 using Shop_API.Logics.Services.MediaServices;
 using Shop_API.Logics.Services.PaymentServices;
 using Shop_API.Logics.Services.ProductServices;
@@ -255,6 +257,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ISettingService, SettingService>();
         services.AddScoped<IReturnService, ReturnService>();
         services.AddScoped<IDiscountService, DiscountService>();
+        services.AddScoped<IBlogService, BlogService>();
         services.AddHostedService<OrderExpiryService>();
 
         // Background Services

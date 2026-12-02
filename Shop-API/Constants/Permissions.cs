@@ -65,6 +65,16 @@
             public const string Manage = "orders.manage";
         }
 
+        public static class Blog
+        {
+            public const string View = "blog.view";
+            public const string Create = "blog.create";
+            public const string Edit = "blog.edit";
+            public const string Publish = "blog.publish";
+            public const string Delete = "blog.delete";
+            public const string ManageAll = "blog.manage_all";
+        }
+
         public static class Discounts
         {
             public const string View = "discounts.view";
@@ -127,6 +137,13 @@
 
             new(Orders.View, "مشاهده‌ی سفارش‌ها", "سفارش"),
             new(Orders.Manage, "مدیریت سفارش‌ها و بازگشت وجه", "سفارش"),
+
+            new(Blog.View, "مشاهده‌ی مطالب بلاگ", "بلاگ"),
+            new(Blog.Create, "نوشتن مطلب جدید در بلاگ", "بلاگ"),
+            new(Blog.Edit, "ویرایش مطالب خود در بلاگ", "بلاگ"),
+            new(Blog.Publish, "انتشار و لغو انتشار مطالب خود در بلاگ", "بلاگ"),
+            new(Blog.Delete, "حذف مطالب خود در بلاگ", "بلاگ"),
+            new(Blog.ManageAll, "ویرایش، انتشار و حذف مطالب همه‌ی نویسندگان", "بلاگ"),
 
             new(Discounts.View, "مشاهده‌ی کدهای تخفیف", "کد تخفیف"),
             new(Discounts.Create, "ایجاد کد تخفیف", "کد تخفیف"),

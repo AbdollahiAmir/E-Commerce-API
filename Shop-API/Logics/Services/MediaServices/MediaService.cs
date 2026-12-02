@@ -63,7 +63,9 @@ namespace Shop_API.Logics.Services.MediaServices
                     m.BrandLogos.Any() ||
                     m.CategoryImages.Any() ||
                     m.ProductVariantImages.Any() ||
-                    m.ProductImages.Any()
+                    m.ProductImages.Any() ||
+                    m.BlogCovers.Any() ||
+                    m.BlogPostImages.Any()
                 ),
                 cancellationToken);
         }
@@ -468,7 +470,9 @@ namespace Shop_API.Logics.Services.MediaServices
                         m.BrandLogos.Any() ||
                         m.CategoryImages.Any() ||
                         m.ProductVariantImages.Any() ||
-                        m.ProductImages.Any()
+                        m.ProductImages.Any() ||
+                        m.BlogCovers.Any() ||
+                        m.BlogPostImages.Any()
                 })
                 .ToListAsync(cancellationToken);
 

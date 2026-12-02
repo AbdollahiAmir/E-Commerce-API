@@ -2,6 +2,7 @@
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using Shop_API.Models.AuthModels;
+using Shop_API.Models.BlogModels;
 using Shop_API.Models.DiscountModels;
 using Shop_API.Models.MediaModels;
 using Shop_API.Models.OrderModels;
@@ -38,6 +39,8 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, ApplicationRole, 
     public DbSet<ReturnRequest> ReturnRequests => Set<ReturnRequest>();
     public DbSet<ReturnItem> ReturnItems => Set<ReturnItem>();
     public DbSet<AppSetting> AppSettings => Set<AppSetting>();
+    public DbSet<BlogPost> BlogPosts => Set<BlogPost>();
+    public DbSet<BlogPostImage> BlogPostImages => Set<BlogPostImage>();
     public DbSet<Discount> Discounts => Set<Discount>();
     public DbSet<DiscountProduct> DiscountProducts => Set<DiscountProduct>();
     public DbSet<DiscountUser> DiscountUsers => Set<DiscountUser>();

@@ -1,4 +1,5 @@
-﻿using Shop_API.Models.ProductModels;
+﻿using Shop_API.Models.BlogModels;
+using Shop_API.Models.ProductModels;
 
 namespace Shop_API.Models.MediaModels
 {
@@ -37,5 +38,9 @@ namespace Shop_API.Models.MediaModels
         public ICollection<ProductVariantImage> ProductVariantImages { get; set; } = new List<ProductVariantImage>();
 
         public ICollection<ProductImage> ProductImages { get; set; } = new List<ProductImage>();
+
+        public ICollection<BlogPost> BlogCovers { get; set; } = new List<BlogPost>();
+
+        public ICollection<BlogPostImage> BlogPostImages { get; set; } = new List<BlogPostImage>();
     }
 }

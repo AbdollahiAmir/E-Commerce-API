@@ -1,0 +1,86 @@
+﻿using System.ComponentModel.DataAnnotations;
+using Shop_API.Models.BlogModels;
+
+namespace Shop_API.DTOs.BlogDTOs
+{
+    public class SaveBlogPostDto
+    {
+        [Required(ErrorMessage = "عنوان مطلب الزامی است.")]
+        [StringLength(200, ErrorMessage = "عنوان نباید بیشتر از ۲۰۰ کاراکتر باشد.")]
+        public string Title { get; set; } = null!;
+
+        [StringLength(200, ErrorMessage = "نشانی (Slug) نباید بیشتر از ۲۰۰ کاراکتر باشد.")]
+        public string? Slug { get; set; }
+
+        [StringLength(500, ErrorMessage = "خلاصه نباید بیشتر از ۵۰۰ کاراکتر باشد.")]
+        public string? Summary { get; set; }
+
+        [Required(ErrorMessage = "متن مطلب الزامی است.")]
+        [StringLength(200000, ErrorMessage = "متن مطلب بیش از حد مجاز طولانی است.")]
+        public string Content { get; set; } = null!;
+
+        public Guid? CoverMediaId { get; set; }
+    }
+
+    public class EditBlogPostDto : SaveBlogPostDto
+    {
+        [Required(ErrorMessage = "نسخه‌ی رکورد (rowVersion) الزامی است.")]
+        public byte[] RowVersion { get; set; } = null!;
+    }
+
+    public class BlogPostListDto
+    {
+        public int Id { get; set; }
+
+        public string Title { get; set; } = null!;
+
+        public string Slug { get; set; } = null!;
+
+        public string? Summary { get; set; }
+
+        public BlogPostStatus Status { get; set; }
+
+        public Guid? CoverMediaId { get; set; }
+
+        public int? AuthorUserId { get; set; }
+
+        public string? AuthorName { get; set; }
+
+        public DateTime? PublishedAt { get; set; }
+
+        public DateTime CreatedAt { get; set; }
+
+        public DateTime? UpdatedAt { get; set; }
+    }
+
+    public class BlogPostDto : BlogPostListDto
+    {
+        public string Content { get; set; } = null!;
+
+        public List<Guid> ImageMediaIds { get; set; } = [];
+
+        public byte[] RowVersion { get; set; } = null!;
+    }
+
+    public class PublicBlogPostListDto
+    {
+        public string Title { get; set; } = null!;
+
+        public string Slug { get; set; } = null!;
+
+        public string? Summary { get; set; }
+
+        public Guid? CoverMediaId { get; set; }
+
+        public string? AuthorName { get; set; }
+
+        public DateTime PublishedAt { get; set; }
+    }
+
+    public class PublicBlogPostDto : PublicBlogPostListDto
+    {
+        public string Content { get; set; } = null!;
+
+        public List<Guid> ImageMediaIds { get; set; } = [];
+    }
+}
