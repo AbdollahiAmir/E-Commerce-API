@@ -219,6 +219,16 @@ public static class ServiceCollectionExtensions
                         QueueLimit = 0
                     }));
 
+            options.AddPolicy(RateLimitPolicies.Comments, httpContext =>
+                RateLimitPartition.GetFixedWindowLimiter(
+                    PartitionKey(httpContext),
+                    _ => new FixedWindowRateLimiterOptions
+                    {
+                        PermitLimit = 5,
+                        Window = TimeSpan.FromMinutes(1),
+                        QueueLimit = 0
+                    }));
+
             options.AddPolicy(RateLimitPolicies.Returns, httpContext =>
                 RateLimitPartition.GetFixedWindowLimiter(
                     PartitionKey(httpContext),
@@ -268,6 +278,8 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IReturnService, ReturnService>();
         services.AddScoped<IDiscountService, DiscountService>();
         services.AddScoped<IBlogService, BlogService>();
+        services.AddScoped<IBlogTaxonomyService, BlogTaxonomyService>();
+        services.AddScoped<IBlogCommentService, BlogCommentService>();
         services.AddHostedService<OrderExpiryService>();
 
         // Background Services

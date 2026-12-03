@@ -12,13 +12,15 @@ namespace Shop_API.Logics.Helpers
             "tr", "th", "td", "pre", "code", "span", "div"
         ];
 
-        private static readonly string[] Attributes = ["href", "src", "alt", "title", "colspan", "rowspan", "dir", "lang"];
+        private static readonly string[] Attributes = ["href", "src", "alt", "title", "colspan", "rowspan", "dir", "lang", "data-blog-product"];
 
         private static readonly string[] Schemes = ["http", "https", "mailto", "tel", "media"];
 
         private static readonly Regex ImageTag = new(@"<img\b[^>]*>", RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
         private static readonly Regex MediaSource = new(@"\bsrc=""media:([0-9a-fA-F\-]{36})""", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+        private static readonly Regex ProductAttribute = new(@"\bdata-blog-product=""([^""]*)""", RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
         private static readonly Regex AltText = new(@"\balt=""([^""]*)""", RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
@@ -67,7 +69,30 @@ namespace Shop_API.Logics.Helpers
                 }
             }
 
+            foreach (Match product in ProductAttribute.Matches(clean))
+            {
+                if (!Regex.IsMatch(product.Groups[1].Value, @"^\d{1,9}$"))
+                {
+                    throw new ArgumentException("شناسه‌ی یکی از محصولات داخل متن معتبر نیست.");
+                }
+            }
+
             return clean;
+        }
+
+        public static List<int> ExtractProductIds(string cleanHtml)
+        {
+            var ids = new List<int>();
+
+            foreach (Match match in ProductAttribute.Matches(cleanHtml))
+            {
+                if (int.TryParse(match.Groups[1].Value, out var id) && !ids.Contains(id))
+                {
+                    ids.Add(id);
+                }
+            }
+
+            return ids;
         }
 
         public static List<Guid> ExtractMediaIds(string cleanHtml)

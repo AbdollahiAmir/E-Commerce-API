@@ -9,5 +9,7 @@
         public const string Returns = "returns";
 
         public const string Public = "public";
+
+        public const string Comments = "comments";
     }
 }

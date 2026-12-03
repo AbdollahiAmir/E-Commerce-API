@@ -73,6 +73,8 @@
             public const string Publish = "blog.publish";
             public const string Delete = "blog.delete";
             public const string ManageAll = "blog.manage_all";
+            public const string Categories = "blog.categories.manage";
+            public const string Comments = "blog.comments.moderate";
         }
 
         public static class Discounts
@@ -144,6 +146,8 @@
             new(Blog.Publish, "انتشار و لغو انتشار مطالب خود در بلاگ", "بلاگ"),
             new(Blog.Delete, "حذف مطالب خود در بلاگ (انتقال به سطل زباله، بازیابی و حذف دائمی)", "بلاگ"),
             new(Blog.ManageAll, "ویرایش، انتشار و حذف مطالب همه‌ی نویسندگان", "بلاگ"),
+            new(Blog.Categories, "مدیریت دسته‌بندی‌ها و تگ‌های بلاگ", "بلاگ"),
+            new(Blog.Comments, "بررسی، تأیید و حذف نظرات بلاگ", "بلاگ"),
 
             new(Discounts.View, "مشاهده‌ی کدهای تخفیف", "کد تخفیف"),
             new(Discounts.Create, "ایجاد کد تخفیف", "کد تخفیف"),

@@ -21,8 +21,8 @@ namespace Shop_API.Controllers.BlogControllers
 
         [HttpGet]
         [HasPermission(Permissions.Blog.View)]
-        public async Task<ActionResult<PagedResult<BlogPostListDto>>> GetPaged([FromQuery] int page = 1, [FromQuery] int pageSize = 20, [FromQuery] string? search = null, [FromQuery] BlogPostStatus? status = null, [FromQuery] bool mine = false, [FromQuery] bool trash = false, CancellationToken cancellationToken = default)
-            => Ok(await _service.GetPagedAsync(User.GetUserId(), page, pageSize, search, status, mine, trash, cancellationToken));
+        public async Task<ActionResult<PagedResult<BlogPostListDto>>> GetPaged([FromQuery] int page = 1, [FromQuery] int pageSize = 20, [FromQuery] string? search = null, [FromQuery] BlogPostStatus? status = null, [FromQuery] int? categoryId = null, [FromQuery] bool mine = false, [FromQuery] bool trash = false, CancellationToken cancellationToken = default)
+            => Ok(await _service.GetPagedAsync(User.GetUserId(), page, pageSize, search, status, categoryId, mine, trash, cancellationToken));
 
         [HttpGet("{id:int}")]
         [HasPermission(Permissions.Blog.View)]
@@ -45,8 +45,8 @@ namespace Shop_API.Controllers.BlogControllers
 
         [HttpPost("{id:int}/publish")]
         [HasPermission(Permissions.Blog.Publish)]
-        public async Task<ActionResult<BlogPostDto>> Publish(int id, CancellationToken cancellationToken)
-            => Ok(await _service.PublishAsync(User.GetUserId(), id, cancellationToken));
+        public async Task<ActionResult<BlogPostDto>> Publish(int id, [FromBody] PublishBlogPostDto? request, CancellationToken cancellationToken)
+            => Ok(await _service.PublishAsync(User.GetUserId(), id, request?.PublishAt, cancellationToken));
 
         [HttpPost("{id:int}/unpublish")]
         [HasPermission(Permissions.Blog.Publish)]
@@ -85,12 +85,40 @@ namespace Shop_API.Controllers.BlogControllers
     {
         private readonly IBlogService _service;
 
-        public BlogController(IBlogService service) => _service = service;
+        private readonly IBlogTaxonomyService _taxonomy;
+
+        public BlogController(IBlogService service, IBlogTaxonomyService taxonomy)
+        {
+            _service = service;
+            _taxonomy = taxonomy;
+        }
 
         [HttpGet]
         [ResponseCache(Duration = 60, Location = ResponseCacheLocation.Any)]
-        public async Task<ActionResult<PagedResult<PublicBlogPostListDto>>> GetPublished([FromQuery] int page = 1, [FromQuery] int pageSize = 12, [FromQuery] string? search = null, CancellationToken cancellationToken = default)
-            => Ok(await _service.GetPublishedPagedAsync(page, pageSize, search, cancellationToken));
+        public async Task<ActionResult<PagedResult<PublicBlogPostListDto>>> GetPublished([FromQuery] int page = 1, [FromQuery] int pageSize = 12, [FromQuery] string? search = null, [FromQuery] string? category = null, [FromQuery] string? tag = null, [FromQuery] string? sort = null, CancellationToken cancellationToken = default)
+            => Ok(await _service.GetPublishedPagedAsync(page, pageSize, search, category, tag, sort, cancellationToken));
+
+        [HttpGet("categories")]
+        [ResponseCache(Duration = 60, Location = ResponseCacheLocation.Any)]
+        public async Task<ActionResult<List<PublicBlogCategoryDto>>> GetCategories(CancellationToken cancellationToken)
+            => Ok(await _taxonomy.GetPublicCategoriesAsync(cancellationToken));
+
+        [HttpGet("tags")]
+        [ResponseCache(Duration = 60, Location = ResponseCacheLocation.Any)]
+        public async Task<ActionResult<List<PublicBlogTagDto>>> GetTags([FromQuery] int limit = 30, CancellationToken cancellationToken = default)
+            => Ok(await _taxonomy.GetPublicTagsAsync(limit, cancellationToken));
+
+        [HttpPost("{slug}/view")]
+        public async Task<IActionResult> RegisterView(string slug, CancellationToken cancellationToken)
+        {
+            var viewer = User.FindFirst("sub")?.Value is { } sub
+                ? $"u{sub}"
+                : $"ip{HttpContext.Connection.RemoteIpAddress}";
+
+            await _service.RegisterViewAsync(slug, viewer, cancellationToken);
+
+            return NoContent();
+        }
 
         [HttpGet("{slug}")]
         [ResponseCache(Duration = 60, Location = ResponseCacheLocation.Any)]

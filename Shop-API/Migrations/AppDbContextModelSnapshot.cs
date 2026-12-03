@@ -332,6 +332,93 @@ namespace Shop_API.Migrations
                     b.ToTable("RefreshTokens", (string)null);
                 });
 
+            modelBuilder.Entity("Shop_API.Models.BlogModels.BlogCategory", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<string>("Slug")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Slug")
+                        .IsUnique();
+
+                    b.ToTable("BlogCategories", (string)null);
+                });
+
+            modelBuilder.Entity("Shop_API.Models.BlogModels.BlogComment", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("BlogPostId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Body")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("ModeratedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("ModeratedByUserId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("ParentId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("UserId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ParentId");
+
+                    b.HasIndex("UserId", "Status");
+
+                    b.HasIndex("BlogPostId", "Status", "CreatedAt");
+
+                    b.ToTable("BlogComments", (string)null);
+                });
+
             modelBuilder.Entity("Shop_API.Models.BlogModels.BlogPost", b =>
                 {
                     b.Property<int>("Id")
@@ -341,6 +428,9 @@ namespace Shop_API.Migrations
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
                     b.Property<int?>("AuthorUserId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("CategoryId")
                         .HasColumnType("int");
 
                     b.Property<string>("Content")
@@ -359,6 +449,14 @@ namespace Shop_API.Migrations
 
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("datetime2");
+
+                    b.Property<string>("MetaDescription")
+                        .HasMaxLength(320)
+                        .HasColumnType("nvarchar(320)");
+
+                    b.Property<string>("MetaTitle")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
 
                     b.Property<string>("PlainText")
                         .IsRequired()
@@ -393,9 +491,14 @@ namespace Shop_API.Migrations
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("datetime2");
 
+                    b.Property<long>("ViewCount")
+                        .HasColumnType("bigint");
+
                     b.HasKey("Id");
 
                     b.HasIndex("AuthorUserId");
+
+                    b.HasIndex("CategoryId");
 
                     b.HasIndex("CoverMediaId");
 
@@ -422,6 +525,21 @@ namespace Shop_API.Migrations
                     b.HasIndex("MediaId");
 
                     b.ToTable("BlogPostImages", (string)null);
+                });
+
+            modelBuilder.Entity("Shop_API.Models.BlogModels.BlogPostProduct", b =>
+                {
+                    b.Property<int>("BlogPostId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ProductId")
+                        .HasColumnType("int");
+
+                    b.HasKey("BlogPostId", "ProductId");
+
+                    b.HasIndex("ProductId");
+
+                    b.ToTable("BlogPostProducts", (string)null);
                 });
 
             modelBuilder.Entity("Shop_API.Models.BlogModels.BlogPostSlug", b =>
@@ -451,6 +569,47 @@ namespace Shop_API.Migrations
                         .IsUnique();
 
                     b.ToTable("BlogPostSlugs", (string)null);
+                });
+
+            modelBuilder.Entity("Shop_API.Models.BlogModels.BlogPostTag", b =>
+                {
+                    b.Property<int>("BlogPostId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("TagId")
+                        .HasColumnType("int");
+
+                    b.HasKey("BlogPostId", "TagId");
+
+                    b.HasIndex("TagId");
+
+                    b.ToTable("BlogPostTags", (string)null);
+                });
+
+            modelBuilder.Entity("Shop_API.Models.BlogModels.BlogTag", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<string>("Slug")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Slug")
+                        .IsUnique();
+
+                    b.ToTable("BlogTags", (string)null);
                 });
 
             modelBuilder.Entity("Shop_API.Models.DiscountModels.Discount", b =>
@@ -1702,6 +1861,27 @@ namespace Shop_API.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("Shop_API.Models.BlogModels.BlogComment", b =>
+                {
+                    b.HasOne("Shop_API.Models.BlogModels.BlogPost", "BlogPost")
+                        .WithMany("Comments")
+                        .HasForeignKey("BlogPostId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Shop_API.Models.BlogModels.BlogComment", null)
+                        .WithMany()
+                        .HasForeignKey("ParentId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Shop_API.Models.AuthModels.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("BlogPost");
+                });
+
             modelBuilder.Entity("Shop_API.Models.BlogModels.BlogPost", b =>
                 {
                     b.HasOne("Shop_API.Models.AuthModels.ApplicationUser", null)
@@ -1709,10 +1889,17 @@ namespace Shop_API.Migrations
                         .HasForeignKey("AuthorUserId")
                         .OnDelete(DeleteBehavior.SetNull);
 
+                    b.HasOne("Shop_API.Models.BlogModels.BlogCategory", "Category")
+                        .WithMany("Posts")
+                        .HasForeignKey("CategoryId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("Shop_API.Models.MediaModels.Media", "CoverMedia")
                         .WithMany("BlogCovers")
                         .HasForeignKey("CoverMediaId")
                         .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Category");
 
                     b.Navigation("CoverMedia");
                 });
@@ -1736,6 +1923,23 @@ namespace Shop_API.Migrations
                     b.Navigation("Media");
                 });
 
+            modelBuilder.Entity("Shop_API.Models.BlogModels.BlogPostProduct", b =>
+                {
+                    b.HasOne("Shop_API.Models.BlogModels.BlogPost", "BlogPost")
+                        .WithMany("ProductLinks")
+                        .HasForeignKey("BlogPostId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Shop_API.Models.ProductModels.Product", null)
+                        .WithMany()
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("BlogPost");
+                });
+
             modelBuilder.Entity("Shop_API.Models.BlogModels.BlogPostSlug", b =>
                 {
                     b.HasOne("Shop_API.Models.BlogModels.BlogPost", "BlogPost")
@@ -1745,6 +1949,25 @@ namespace Shop_API.Migrations
                         .IsRequired();
 
                     b.Navigation("BlogPost");
+                });
+
+            modelBuilder.Entity("Shop_API.Models.BlogModels.BlogPostTag", b =>
+                {
+                    b.HasOne("Shop_API.Models.BlogModels.BlogPost", "BlogPost")
+                        .WithMany("Tags")
+                        .HasForeignKey("BlogPostId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Shop_API.Models.BlogModels.BlogTag", "Tag")
+                        .WithMany("Posts")
+                        .HasForeignKey("TagId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("BlogPost");
+
+                    b.Navigation("Tag");
                 });
 
             modelBuilder.Entity("Shop_API.Models.DiscountModels.Discount", b =>
@@ -2064,11 +2287,27 @@ namespace Shop_API.Migrations
                     b.Navigation("RefreshTokens");
                 });
 
+            modelBuilder.Entity("Shop_API.Models.BlogModels.BlogCategory", b =>
+                {
+                    b.Navigation("Posts");
+                });
+
             modelBuilder.Entity("Shop_API.Models.BlogModels.BlogPost", b =>
                 {
+                    b.Navigation("Comments");
+
                     b.Navigation("Images");
 
                     b.Navigation("OldSlugs");
+
+                    b.Navigation("ProductLinks");
+
+                    b.Navigation("Tags");
+                });
+
+            modelBuilder.Entity("Shop_API.Models.BlogModels.BlogTag", b =>
+                {
+                    b.Navigation("Posts");
                 });
 
             modelBuilder.Entity("Shop_API.Models.DiscountModels.Discount", b =>

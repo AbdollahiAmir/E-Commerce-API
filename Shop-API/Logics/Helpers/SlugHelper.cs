@@ -43,7 +43,7 @@ namespace Shop_API.Logics.Helpers
             throw new ConflictException("امکان ساخت نشانی (Slug) یکتا وجود ندارد. لطفاً نشانی دیگری وارد کنید.");
         }
 
-        private static string ToSlug(string? text, int maxLength)
+        public static string ToSlug(string? text, int maxLength)
         {
             if (string.IsNullOrWhiteSpace(text) || maxLength <= 0)
             {

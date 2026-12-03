@@ -23,12 +23,28 @@ namespace Shop_API.DTOs.BlogDTOs
 
         [StringLength(200, ErrorMessage = "متن جایگزین تصویر شاخص نباید بیشتر از ۲۰۰ کاراکتر باشد.")]
         public string? CoverAlt { get; set; }
+
+        public int? CategoryId { get; set; }
+
+        [MaxLength(10, ErrorMessage = "حداکثر ۱۰ تگ مجاز است.")]
+        public List<string>? TagNames { get; set; }
+
+        [StringLength(200, ErrorMessage = "عنوان سئو نباید بیشتر از ۲۰۰ کاراکتر باشد.")]
+        public string? MetaTitle { get; set; }
+
+        [StringLength(320, ErrorMessage = "توضیح سئو نباید بیشتر از ۳۲۰ کاراکتر باشد.")]
+        public string? MetaDescription { get; set; }
     }
 
     public class EditBlogPostDto : SaveBlogPostDto
     {
         [Required(ErrorMessage = "نسخه‌ی رکورد (rowVersion) الزامی است.")]
         public byte[] RowVersion { get; set; } = null!;
+    }
+
+    public class PublishBlogPostDto
+    {
+        public DateTimeOffset? PublishAt { get; set; }
     }
 
     public class BlogPostListDto
@@ -43,11 +59,19 @@ namespace Shop_API.DTOs.BlogDTOs
 
         public BlogPostStatus Status { get; set; }
 
+        public bool IsScheduled { get; set; }
+
         public Guid? CoverMediaId { get; set; }
+
+        public int? CategoryId { get; set; }
+
+        public string? CategoryName { get; set; }
 
         public int? AuthorUserId { get; set; }
 
         public string? AuthorName { get; set; }
+
+        public long ViewCount { get; set; }
 
         public DateTime? PublishedAt { get; set; }
 
@@ -63,6 +87,14 @@ namespace Shop_API.DTOs.BlogDTOs
         public string Content { get; set; } = null!;
 
         public string? CoverAlt { get; set; }
+
+        public string? MetaTitle { get; set; }
+
+        public string? MetaDescription { get; set; }
+
+        public List<string> TagNames { get; set; } = [];
+
+        public List<int> ProductIds { get; set; } = [];
 
         public List<Guid> ImageMediaIds { get; set; } = [];
 
@@ -81,14 +113,64 @@ namespace Shop_API.DTOs.BlogDTOs
 
         public string? CoverAlt { get; set; }
 
+        public string? CategoryName { get; set; }
+
+        public string? CategorySlug { get; set; }
+
+        public List<PublicBlogTagDto> Tags { get; set; } = [];
+
         public string? AuthorName { get; set; }
 
+        public long ViewCount { get; set; }
+
         public DateTime PublishedAt { get; set; }
+    }
+
+    public class PublicBlogLinkDto
+    {
+        public string Title { get; set; } = null!;
+
+        public string Slug { get; set; } = null!;
+
+        public Guid? CoverMediaId { get; set; }
+
+        public string? CoverAlt { get; set; }
+    }
+
+    public class BlogProductCardDto
+    {
+        public int Id { get; set; }
+
+        public string Name { get; set; } = null!;
+
+        public string Slug { get; set; } = null!;
+
+        public decimal MinPrice { get; set; }
+
+        public bool InStock { get; set; }
+
+        public Guid? ImageMediaId { get; set; }
+
+        public string? ImageAlt { get; set; }
     }
 
     public class PublicBlogPostDto : PublicBlogPostListDto
     {
         public string Content { get; set; } = null!;
+
+        public string? MetaTitle { get; set; }
+
+        public string? MetaDescription { get; set; }
+
+        public int CommentCount { get; set; }
+
+        public PublicBlogLinkDto? Previous { get; set; }
+
+        public PublicBlogLinkDto? Next { get; set; }
+
+        public List<PublicBlogPostListDto> Related { get; set; } = [];
+
+        public List<BlogProductCardDto> Products { get; set; } = [];
 
         public List<Guid> ImageMediaIds { get; set; } = [];
     }
