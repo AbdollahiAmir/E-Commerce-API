@@ -1,5 +1,4 @@
-﻿
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Shop_API.Models.ProductModels;
 
@@ -16,6 +15,8 @@ namespace Shop_API.Data.Configuration.ProductConfigurations
             builder.Property(b => b.Name)
                 .IsRequired()
                 .HasMaxLength(150);
+
+            builder.Property(b => b.LogoAlt).HasMaxLength(200);
 
             builder.Property(b => b.MetaTitle).HasMaxLength(200);
 

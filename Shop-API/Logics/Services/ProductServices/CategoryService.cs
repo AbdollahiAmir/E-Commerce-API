@@ -1,5 +1,4 @@
-﻿
-using Microsoft.Data.SqlClient;
+﻿using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 using Shop_API.Data;
@@ -47,6 +46,7 @@ namespace Shop_API.Logics.Services.ProductServices
                 Slug = category.Slug,
                 Description = category.Description,
                 ImageMediaId = category.ImageMediaId,
+                ImageAlt = category.ImageAlt,
                 ParentCategoryId = category.ParentCategoryId,
                 Breadcrumb = breadcrumb,
                 IsActive = category.IsActive,
@@ -191,6 +191,7 @@ namespace Shop_API.Logics.Services.ProductServices
                 Slug = slug,
                 Description = NormalizeDescription(dto.Description),
                 ImageMediaId = dto.ImageMediaId,
+                ImageAlt = dto.ImageMediaId.HasValue && !string.IsNullOrWhiteSpace(dto.ImageAlt) ? dto.ImageAlt.Trim() : null,
                 ParentCategoryId = dto.ParentCategoryId,
                 IsActive = dto.IsActive,
                 CreatedAt = DateTime.UtcNow
@@ -369,6 +370,7 @@ namespace Shop_API.Logics.Services.ProductServices
             if (dto.RemoveImage && category.ImageMediaId != null)
             {
                 category.ImageMediaId = null;
+                category.ImageAlt = null;
                 changed = true;
             }
 
@@ -381,6 +383,17 @@ namespace Shop_API.Logics.Services.ProductServices
 
                 category.ImageMediaId = dto.ImageMediaId;
                 changed = true;
+            }
+
+            if (dto.ImageAlt != null && category.ImageMediaId.HasValue)
+            {
+                var imageAlt = string.IsNullOrWhiteSpace(dto.ImageAlt) ? null : dto.ImageAlt.Trim();
+
+                if (imageAlt != category.ImageAlt)
+                {
+                    category.ImageAlt = imageAlt;
+                    changed = true;
+                }
             }
 
             if (dto.RemoveParent && category.ParentCategoryId != null)

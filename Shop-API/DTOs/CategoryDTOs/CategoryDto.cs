@@ -12,6 +12,8 @@
 
         public Guid? ImageMediaId { get; set; }
 
+        public string? ImageAlt { get; set; }
+
         public int? ParentCategoryId { get; set; }
 
         public IReadOnlyList<CategoryBreadcrumbDto> Breadcrumb { get; set; } = [];

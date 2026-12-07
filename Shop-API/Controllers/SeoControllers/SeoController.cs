@@ -46,6 +46,24 @@ namespace Shop_API.Controllers.SeoControllers
             return NoContent();
         }
 
+        [HttpPut("alt/brand-logos/{brandId:int}")]
+        [HasPermission(Permissions.SeoRead)]
+        public async Task<IActionResult> UpdateBrandLogoAlt(int brandId, [FromBody] SaveAltDto request, CancellationToken cancellationToken)
+        {
+            await _service.UpdateBrandLogoAltAsync(brandId, request, cancellationToken);
+
+            return NoContent();
+        }
+
+        [HttpPut("alt/category-images/{categoryId:int}")]
+        [HasPermission(Permissions.SeoRead)]
+        public async Task<IActionResult> UpdateCategoryImageAlt(int categoryId, [FromBody] SaveAltDto request, CancellationToken cancellationToken)
+        {
+            await _service.UpdateCategoryImageAltAsync(categoryId, request, cancellationToken);
+
+            return NoContent();
+        }
+
         [HttpPut("alt/blog-covers/{postId:int}")]
         [HasPermission(Permissions.SeoRead)]
         public async Task<IActionResult> UpdateBlogCoverAlt(int postId, [FromBody] SaveAltDto request, CancellationToken cancellationToken)

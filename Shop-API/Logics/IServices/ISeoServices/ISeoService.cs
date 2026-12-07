@@ -15,6 +15,10 @@ namespace Shop_API.Logics.IServices.ISeoServices
 
         Task UpdateVariantImageAltAsync(int imageId, SaveAltDto dto, CancellationToken cancellationToken = default);
 
+        Task UpdateBrandLogoAltAsync(int brandId, SaveAltDto dto, CancellationToken cancellationToken = default);
+
+        Task UpdateCategoryImageAltAsync(int categoryId, SaveAltDto dto, CancellationToken cancellationToken = default);
+
         Task UpdateBlogCoverAltAsync(int postId, SaveAltDto dto, CancellationToken cancellationToken = default);
     }
 }

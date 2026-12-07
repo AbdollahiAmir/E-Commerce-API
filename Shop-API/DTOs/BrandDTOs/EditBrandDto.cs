@@ -15,6 +15,9 @@ namespace Shop_API.DTOs.BrandDTOs
 
         public Guid? LogoMediaId { get; set; }
 
+        [StringLength(200, ErrorMessage = "متن جایگزین (alt) لوگو نباید بیشتر از ۲۰۰ کاراکتر باشد.")]
+        public string? LogoAlt { get; set; }
+
         public bool RemoveLogo { get; set; }
 
         public bool? IsActive { get; set; }

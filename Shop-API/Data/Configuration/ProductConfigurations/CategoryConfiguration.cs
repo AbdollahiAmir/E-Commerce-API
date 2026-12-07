@@ -20,6 +20,8 @@ namespace Shop_API.Data.Configuration.ProductConfigurations
                 .IsRequired()
                 .HasMaxLength(200);
 
+            builder.Property(c => c.ImageAlt).HasMaxLength(200);
+
             builder.Property(c => c.MetaTitle).HasMaxLength(200);
 
             builder.Property(c => c.MetaDescription).HasMaxLength(320);

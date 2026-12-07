@@ -12,6 +12,8 @@
 
         public Guid? LogoMediaId { get; set; }
 
+        public string? LogoAlt { get; set; }
+
         public bool IsActive { get; set; }
 
         public DateTime CreatedAt { get; set; }

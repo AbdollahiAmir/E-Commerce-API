@@ -16,6 +16,9 @@ namespace Shop_API.DTOs.CategoryDTOs
 
         public Guid? ImageMediaId { get; set; }
 
+        [StringLength(200, ErrorMessage = "متن جایگزین (alt) تصویر نباید بیشتر از ۲۰۰ کاراکتر باشد.")]
+        public string? ImageAlt { get; set; }
+
         [Range(1, int.MaxValue, ErrorMessage = "شناسه‌ی دسته‌بندی والد معتبر نیست.")]
         public int? ParentCategoryId { get; set; }
 

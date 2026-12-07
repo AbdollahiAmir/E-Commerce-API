@@ -1,5 +1,4 @@
-﻿
-using Shop_API.Models.MediaModels;
+﻿using Shop_API.Models.MediaModels;
 
 namespace Shop_API.Models.ProductModels
 {
@@ -16,6 +15,8 @@ namespace Shop_API.Models.ProductModels
         public Guid? LogoMediaId { get; set; }
 
         public Media? LogoMedia { get; set; }
+
+        public string? LogoAlt { get; set; }
 
         public bool IsActive { get; set; } = false;
 

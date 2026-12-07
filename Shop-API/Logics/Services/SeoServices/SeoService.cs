@@ -338,6 +338,46 @@ namespace Shop_API.Logics.Services.SeoServices
             await SaveAsync(cancellationToken);
         }
 
+        public async Task UpdateBrandLogoAltAsync(int brandId, SaveAltDto dto, CancellationToken cancellationToken = default)
+        {
+            await EnsureCanWriteAsync(WritePermission(SeoTarget.Brand), cancellationToken);
+
+            var brand = await _context.Brands.FirstOrDefaultAsync(b => b.Id == brandId, cancellationToken)
+                ?? throw new NotFoundException(NotFoundMessage);
+
+            RowVersionGuard.EnsureCurrent(brand.RowVersion, dto.RowVersion);
+
+            if (!brand.LogoMediaId.HasValue)
+            {
+                throw new ArgumentException("این برند لوگو ندارد.");
+            }
+
+            brand.LogoAlt = CleanAlt(dto.AltText);
+            brand.UpdatedAt = DateTime.UtcNow;
+
+            await SaveAsync(cancellationToken);
+        }
+
+        public async Task UpdateCategoryImageAltAsync(int categoryId, SaveAltDto dto, CancellationToken cancellationToken = default)
+        {
+            await EnsureCanWriteAsync(WritePermission(SeoTarget.Category), cancellationToken);
+
+            var category = await _context.Categories.FirstOrDefaultAsync(c => c.Id == categoryId, cancellationToken)
+                ?? throw new NotFoundException(NotFoundMessage);
+
+            RowVersionGuard.EnsureCurrent(category.RowVersion, dto.RowVersion);
+
+            if (!category.ImageMediaId.HasValue)
+            {
+                throw new ArgumentException("این دسته‌بندی تصویر ندارد.");
+            }
+
+            category.ImageAlt = CleanAlt(dto.AltText);
+            category.UpdatedAt = DateTime.UtcNow;
+
+            await SaveAsync(cancellationToken);
+        }
+
         public async Task UpdateBlogCoverAltAsync(int postId, SaveAltDto dto, CancellationToken cancellationToken = default)
         {
             await EnsureCanWriteAsync(WritePermission(SeoTarget.BlogPost), cancellationToken);

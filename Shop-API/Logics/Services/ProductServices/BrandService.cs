@@ -1,5 +1,4 @@
-﻿
-using Microsoft.Data.SqlClient;
+﻿using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Shop_API.Data;
 using Shop_API.DTOs.BrandDTOs;
@@ -44,6 +43,7 @@ namespace Shop_API.Logics.Services.ProductServices
                 Slug = brand.Slug,
                 Description = brand.Description,
                 LogoMediaId = brand.LogoMediaId,
+                LogoAlt = brand.LogoAlt,
                 IsActive = brand.IsActive,
                 CreatedAt = brand.CreatedAt,
                 UpdatedAt = brand.UpdatedAt
@@ -100,6 +100,7 @@ namespace Shop_API.Logics.Services.ProductServices
                 Slug = slug,
                 Description = NormalizeDescription(dto.Description),
                 LogoMediaId = dto.LogoMediaId,
+                LogoAlt = dto.LogoMediaId.HasValue && !string.IsNullOrWhiteSpace(dto.LogoAlt) ? dto.LogoAlt.Trim() : null,
                 IsActive = dto.IsActive,
                 CreatedAt = DateTime.UtcNow
             };
@@ -238,6 +239,7 @@ namespace Shop_API.Logics.Services.ProductServices
             if (dto.RemoveLogo && brand.LogoMediaId != null)
             {
                 brand.LogoMediaId = null;
+                brand.LogoAlt = null;
                 changed = true;
             }
 
@@ -250,6 +252,17 @@ namespace Shop_API.Logics.Services.ProductServices
 
                 brand.LogoMediaId = dto.LogoMediaId;
                 changed = true;
+            }
+
+            if (dto.LogoAlt != null && brand.LogoMediaId.HasValue)
+            {
+                var logoAlt = string.IsNullOrWhiteSpace(dto.LogoAlt) ? null : dto.LogoAlt.Trim();
+
+                if (logoAlt != brand.LogoAlt)
+                {
+                    brand.LogoAlt = logoAlt;
+                    changed = true;
+                }
             }
 
             if (dto.IsActive.HasValue && dto.IsActive.Value != brand.IsActive)

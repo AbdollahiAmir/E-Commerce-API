@@ -16,6 +16,8 @@ namespace Shop_API.Models.ProductModels
 
         public Media? ImageMedia { get; set; }
 
+        public string? ImageAlt { get; set; }
+
         public int? ParentCategoryId { get; set; }
 
         public Category? ParentCategory { get; set; }
