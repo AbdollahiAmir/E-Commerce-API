@@ -20,10 +20,4 @@ namespace Shop_API.DTOs.SettingDTOs
 
         public DateTime? UpdatedAt { get; set; }
     }
-
-    public class EditSettingDto
-    {
-        [Required(ErrorMessage = "مقدار تنظیم الزامی است.")]
-        public int? Value { get; set; }
-    }
 }

@@ -3,10 +3,6 @@ using Shop_API.DTOs.MediaDTOs;
 
 namespace Shop_API.Logics.IServices.IShopServices
 {
-    public sealed record DiscountLine(int VariantId, int ProductId, decimal UnitPrice, int Quantity);
-
-    public sealed record DiscountApplication(int DiscountId, string Code, decimal Amount, IReadOnlyDictionary<int, decimal> LineAmounts);
-
     public interface IDiscountService
     {
         Task<DiscountApplication?> ApplyAsync(int userId, string? code, IReadOnlyList<DiscountLine> lines, bool lockForUse, CancellationToken cancellationToken = default);
