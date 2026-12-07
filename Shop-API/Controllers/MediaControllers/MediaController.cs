@@ -20,7 +20,7 @@ namespace Shop_API.Controllers.MediaControllers
         }
 
         [HttpPost]
-        [HasPermission(Permissions.Media.Upload)]
+        [HasPermission(Permissions.MediaPicker)]
         [Consumes("multipart/form-data")]
         [RequestSizeLimit(10485760)]
         public async Task<ActionResult<MediaUploadDto>> Upload([FromForm] MediaUploadRequestDto request, CancellationToken cancellationToken)
@@ -31,7 +31,7 @@ namespace Shop_API.Controllers.MediaControllers
         }
 
         [HttpGet]
-        [HasPermission(Permissions.Media.View)]
+        [HasPermission(Permissions.MediaPicker)]
         public async Task<ActionResult<PagedResult<MediaListDto>>> GetPaged(
             [FromQuery] int page = 1,
             [FromQuery] int pageSize = 20,
@@ -44,7 +44,7 @@ namespace Shop_API.Controllers.MediaControllers
         }
 
         [HttpGet("{id:guid}")]
-        [HasPermission(Permissions.Media.View)]
+        [HasPermission(Permissions.MediaPicker)]
         public async Task<ActionResult<MediaUploadDto>> GetById(Guid id, CancellationToken cancellationToken)
         {
             var result = await _mediaService.GetByIdAsync(id, cancellationToken)
@@ -66,7 +66,7 @@ namespace Shop_API.Controllers.MediaControllers
         }
 
         [HttpDelete("{id:guid}")]
-        [HasPermission(Permissions.Media.Delete)]
+        [HasPermission(Permissions.Media.Manage)]
         public async Task<IActionResult> Delete(Guid id, CancellationToken cancellationToken)
         {
             await _mediaService.DeleteAsync(id, cancellationToken);

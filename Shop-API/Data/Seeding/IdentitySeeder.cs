@@ -20,6 +20,8 @@ namespace Shop_API.Data.Seeding
 
             await NormalizeCustomerRoleAsync(services);
 
+            await MigrateLegacyPermissionsAsync(services);
+
             await SyncPermissionsAsync(services);
 
             await SeedAdminUserAsync(services);
@@ -65,6 +67,84 @@ namespace Shop_API.Data.Seeding
                 .Where(ur => ur.RoleId == customerRoleId
                     && context.UserRoles.Any(other => other.UserId == ur.UserId && other.RoleId != customerRoleId))
                 .ExecuteDeleteAsync();
+        }
+
+        private static readonly Dictionary<string, string[]> LegacyPermissionMap = new()
+        {
+            ["variants.view"] = ["products.view"],
+            ["attributes.view"] = ["products.view"],
+            ["variants.create"] = ["products.create"],
+            ["attributes.create"] = ["products.create"],
+            ["variants.edit"] = ["products.edit"],
+            ["attributes.edit"] = ["products.edit"],
+            ["variants.delete"] = ["products.delete"],
+            ["attributes.delete"] = ["products.delete"],
+            ["brands.create"] = ["brands.manage"],
+            ["brands.edit"] = ["brands.manage"],
+            ["brands.delete"] = ["brands.manage"],
+            ["categories.create"] = ["categories.manage"],
+            ["categories.edit"] = ["categories.manage"],
+            ["categories.delete"] = ["categories.manage"],
+            ["media.delete"] = ["media.manage"],
+            ["blog.create"] = ["blog.write"],
+            ["blog.edit"] = ["blog.write"],
+            ["discounts.create"] = ["discounts.manage"],
+            ["discounts.edit"] = ["discounts.manage"],
+            ["discounts.delete"] = ["discounts.manage"],
+            ["roles.manage"] = ["users.manage"]
+        };
+
+        private static async Task MigrateLegacyPermissionsAsync(IServiceProvider services)
+        {
+            var context = services.GetRequiredService<AppDbContext>();
+
+            var catalog = Permissions.All.Select(p => p.Key).ToHashSet(StringComparer.Ordinal);
+
+            var legacy = LegacyPermissionMap.Where(pair => !catalog.Contains(pair.Key)).ToDictionary(pair => pair.Key, pair => pair.Value);
+
+            if (legacy.Count == 0)
+            {
+                return;
+            }
+
+            var legacyKeys = legacy.Keys.ToList();
+
+            var old = await context.RoleClaims
+                .Where(c => c.ClaimType == Permissions.ClaimType && legacyKeys.Contains(c.ClaimValue!))
+                .Select(c => new { c.RoleId, Value = c.ClaimValue! })
+                .ToListAsync();
+
+            if (old.Count == 0)
+            {
+                return;
+            }
+
+            var existing = (await context.RoleClaims
+                .Where(c => c.ClaimType == Permissions.ClaimType)
+                .Select(c => new { c.RoleId, Value = c.ClaimValue! })
+                .ToListAsync())
+                .Select(c => (c.RoleId, c.Value))
+                .ToHashSet();
+
+            var additions = old
+                .SelectMany(c => legacy[c.Value].Select(target => (c.RoleId, Value: target)))
+                .Distinct()
+                .Where(x => !existing.Contains(x))
+                .ToList();
+
+            if (additions.Count == 0)
+            {
+                return;
+            }
+
+            context.RoleClaims.AddRange(additions.Select(x => new IdentityRoleClaim<int>
+            {
+                RoleId = x.RoleId,
+                ClaimType = Permissions.ClaimType,
+                ClaimValue = x.Value
+            }));
+
+            await context.SaveChangesAsync();
         }
 
         private static async Task SyncPermissionsAsync(IServiceProvider services)

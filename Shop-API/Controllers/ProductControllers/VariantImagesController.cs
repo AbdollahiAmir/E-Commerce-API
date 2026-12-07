@@ -18,7 +18,7 @@ namespace Shop_API.Controllers.ProductControllers
         }
 
         [HttpPost]
-        [HasPermission(Permissions.Variants.Edit)]
+        [HasPermission(Permissions.Products.Edit)]
         public async Task<ActionResult<VariantImageDto>> Add(int variantId, [FromBody] AddVariantImageDto request, CancellationToken cancellationToken)
         {
             var result = await _variantImageService.AddAsync(variantId, request, cancellationToken);
@@ -27,7 +27,7 @@ namespace Shop_API.Controllers.ProductControllers
         }
 
         [HttpGet]
-        [HasPermission(Permissions.Variants.View)]
+        [HasPermission(Permissions.Products.View)]
         public async Task<ActionResult<IReadOnlyList<VariantImageDto>>> GetAll(int variantId, CancellationToken cancellationToken)
         {
             var result = await _variantImageService.GetAllAsync(variantId, cancellationToken);
@@ -36,7 +36,7 @@ namespace Shop_API.Controllers.ProductControllers
         }
 
         [HttpPatch("{imageId:int}")]
-        [HasPermission(Permissions.Variants.Edit)]
+        [HasPermission(Permissions.Products.Edit)]
         public async Task<ActionResult<VariantImageDto>> Edit(int variantId, int imageId, [FromBody] EditVariantImageDto request, CancellationToken cancellationToken)
         {
             var result = await _variantImageService.EditAsync(variantId, imageId, request, cancellationToken);
@@ -45,7 +45,7 @@ namespace Shop_API.Controllers.ProductControllers
         }
 
         [HttpDelete("{imageId:int}")]
-        [HasPermission(Permissions.Variants.Edit)]
+        [HasPermission(Permissions.Products.Edit)]
         public async Task<IActionResult> Delete(int variantId, int imageId, CancellationToken cancellationToken)
         {
             await _variantImageService.DeleteAsync(variantId, imageId, cancellationToken);

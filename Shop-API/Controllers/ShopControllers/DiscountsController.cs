@@ -21,6 +21,11 @@ namespace Shop_API.Controllers.ShopControllers
         public async Task<ActionResult<PagedResult<DiscountListDto>>> GetPaged([FromQuery] int page = 1, [FromQuery] int pageSize = 20, [FromQuery] string? search = null, [FromQuery] bool? isActive = null, CancellationToken cancellationToken = default)
             => Ok(await _service.GetPagedAsync(page, pageSize, search, isActive, cancellationToken));
 
+        [HttpGet("lookups/customers")]
+        [HasPermission(Permissions.Discounts.Manage)]
+        public async Task<ActionResult<PagedResult<CustomerLookupDto>>> SearchCustomers([FromQuery] string? search = null, [FromQuery] int page = 1, [FromQuery] int pageSize = 20, CancellationToken cancellationToken = default)
+            => Ok(await _service.SearchCustomersAsync(search, page, pageSize, cancellationToken));
+
         [HttpGet("{id:int}")]
         [HasPermission(Permissions.Discounts.View)]
         public async Task<ActionResult<DiscountDto>> GetById(int id, CancellationToken cancellationToken)
@@ -32,7 +37,7 @@ namespace Shop_API.Controllers.ShopControllers
             => Ok(await _service.GetUsagesAsync(id, page, pageSize, cancellationToken));
 
         [HttpPost]
-        [HasPermission(Permissions.Discounts.Create)]
+        [HasPermission(Permissions.Discounts.Manage)]
         public async Task<ActionResult<DiscountDto>> Create([FromBody] SaveDiscountDto request, CancellationToken cancellationToken)
         {
             var result = await _service.CreateAsync(User.GetUserId(), request, cancellationToken);
@@ -41,12 +46,12 @@ namespace Shop_API.Controllers.ShopControllers
         }
 
         [HttpPut("{id:int}")]
-        [HasPermission(Permissions.Discounts.Edit)]
+        [HasPermission(Permissions.Discounts.Manage)]
         public async Task<ActionResult<DiscountDto>> Edit(int id, [FromBody] EditDiscountDto request, CancellationToken cancellationToken)
             => Ok(await _service.EditAsync(id, request, cancellationToken));
 
         [HttpDelete("{id:int}")]
-        [HasPermission(Permissions.Discounts.Delete)]
+        [HasPermission(Permissions.Discounts.Manage)]
         public async Task<IActionResult> Delete(int id, CancellationToken cancellationToken)
         {
             await _service.DeleteAsync(id, cancellationToken);

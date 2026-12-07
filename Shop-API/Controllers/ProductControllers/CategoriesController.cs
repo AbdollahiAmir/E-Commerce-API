@@ -20,7 +20,7 @@ namespace Shop_API.Controllers.ProductControllers
         }
 
         [HttpPost]
-        [HasPermission(Permissions.Categories.Create)]
+        [HasPermission(Permissions.Categories.Manage)]
         public async Task<ActionResult<CategoryDto>> Create([FromBody] CreateCategoryDto request, CancellationToken cancellationToken)
         {
             var result = await _categoryService.CreateAsync(request, cancellationToken);
@@ -29,7 +29,7 @@ namespace Shop_API.Controllers.ProductControllers
         }
 
         [HttpGet]
-        [HasPermission(Permissions.Categories.View)]
+        [HasPermission(Permissions.CategoryRead)]
         public async Task<ActionResult<PagedResult<CategoryListDto>>> GetPaged([FromQuery] int page = 1, [FromQuery] int pageSize = 20, [FromQuery] string? search = null, CancellationToken cancellationToken = default)
         {
             var result = await _categoryService.GetPagedAsync(page, pageSize, search, cancellationToken);
@@ -38,7 +38,7 @@ namespace Shop_API.Controllers.ProductControllers
         }
 
         [HttpGet("tree")]
-        [HasPermission(Permissions.Categories.View)]
+        [HasPermission(Permissions.CategoryRead)]
         public async Task<ActionResult<IReadOnlyList<CategoryTreeDto>>> GetTree(CancellationToken cancellationToken)
         {
             var result = await _categoryService.GetTreeAsync(cancellationToken);
@@ -47,7 +47,7 @@ namespace Shop_API.Controllers.ProductControllers
         }
 
         [HttpGet("{id:int}")]
-        [HasPermission(Permissions.Categories.View)]
+        [HasPermission(Permissions.CategoryRead)]
         public async Task<ActionResult<CategoryDto>> GetById(int id, CancellationToken cancellationToken)
         {
             var result = await _categoryService.GetByIdAsync(id, cancellationToken) ?? throw new NotFoundException("دسته‌بندی مورد نظر یافت نشد.");
@@ -56,7 +56,7 @@ namespace Shop_API.Controllers.ProductControllers
         }
 
         [HttpPatch("{id:int}")]
-        [HasPermission(Permissions.Categories.Edit)]
+        [HasPermission(Permissions.Categories.Manage)]
         public async Task<ActionResult<CategoryDto>> Edit(int id, [FromBody] EditCategoryDto request, CancellationToken cancellationToken)
         {
             var result = await _categoryService.EditAsync(id, request, cancellationToken);
@@ -65,7 +65,7 @@ namespace Shop_API.Controllers.ProductControllers
         }
 
         [HttpDelete("{id:int}")]
-        [HasPermission(Permissions.Categories.Delete)]
+        [HasPermission(Permissions.Categories.Manage)]
         public async Task<IActionResult> Delete(int id, CancellationToken cancellationToken)
         {
             await _categoryService.DeleteAsync(id, cancellationToken);

@@ -20,6 +20,8 @@ namespace Shop_API.Logics.Services.AuthServices
 
         private static readonly Dictionary<string, string> PermissionNames = Permissions.All.ToDictionary(p => p.Key, p => p.DisplayName);
 
+        private static readonly HashSet<string> AdminOnlyKeys = Permissions.All.Where(p => p.AdminOnly).Select(p => p.Key).ToHashSet(StringComparer.Ordinal);
+
         private readonly AppDbContext _context;
         private readonly RoleManager<ApplicationRole> _roleManager;
         private readonly IUserAccessService _userAccessService;
@@ -93,6 +95,11 @@ namespace Shop_API.Logics.Services.AuthServices
                 if (!actor.Permissions.Contains(key))
                 {
                     throw new ForbiddenException($"شما مجوز «{PermissionNames[key]}» را ندارید و نمی‌توانید آن را به نقش اضافه یا از آن حذف کنید.");
+                }
+
+                if (AdminOnlyKeys.Contains(key) && actor.Level < RoleNames.AdminLevel)
+                {
+                    throw new ForbiddenException($"فقط ادمین کل می‌تواند مجوز «{PermissionNames[key]}» را اعطا یا سلب کند.");
                 }
             }
         }
@@ -205,7 +212,8 @@ namespace Shop_API.Logics.Services.AuthServices
                 Key = p.Key,
                 DisplayName = p.DisplayName,
                 Group = p.Group,
-                CanGrant = actor.Permissions.Contains(p.Key)
+                AdminOnly = p.AdminOnly,
+                CanGrant = actor.Permissions.Contains(p.Key) && (!p.AdminOnly || actor.Level >= RoleNames.AdminLevel)
             }).ToList();
         }
 

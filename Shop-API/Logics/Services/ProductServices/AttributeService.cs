@@ -4,6 +4,7 @@ using Shop_API.Data;
 using Shop_API.DTOs.AttributeDTOs;
 using Shop_API.DTOs.MediaDTOs;
 using Shop_API.Exceptions;
+using Shop_API.Logics.IServices.IAuthServices;
 using Shop_API.Logics.Helpers;
 using Shop_API.Logics.IServices.IProductServices;
 using Shop_API.Models.ProductModels;
@@ -18,9 +19,12 @@ namespace Shop_API.Logics.Services.ProductServices
 
         private readonly AppDbContext _context;
 
-        public AttributeService(AppDbContext context)
+        private readonly ICurrentUser _currentUser;
+
+        public AttributeService(AppDbContext context, ICurrentUser currentUser)
         {
             _context = context;
+            _currentUser = currentUser;
         }
 
         private static AttributeDto Map(ProductAttribute attribute)
@@ -70,6 +74,11 @@ namespace Shop_API.Logics.Services.ProductServices
 
         public async Task<AttributeDto> CreateAsync(CreateAttributeDto dto, CancellationToken cancellationToken = default)
         {
+            if (dto.IsActive)
+            {
+                await _currentUser.EnsureCanActivateAsync(cancellationToken);
+            }
+
             var name = dto.Name?.Trim() ?? string.Empty;
 
             if (name.Length == 0)
@@ -198,6 +207,8 @@ namespace Shop_API.Logics.Services.ProductServices
 
             if (dto.IsActive.HasValue && dto.IsActive.Value != attribute.IsActive)
             {
+                await _currentUser.EnsureCanActivateAsync(cancellationToken);
+
                 attribute.IsActive = dto.IsActive.Value;
 
                 changed = true;

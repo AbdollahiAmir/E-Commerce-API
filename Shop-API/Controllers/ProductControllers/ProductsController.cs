@@ -29,7 +29,7 @@ namespace Shop_API.Controllers.ProductControllers
         }
 
         [HttpGet]
-        [HasPermission(Permissions.Products.View)]
+        [HasPermission(Permissions.ProductRead)]
         public async Task<ActionResult<PagedResult<ProductListDto>>> GetPaged([FromQuery] int page = 1, [FromQuery] int pageSize = 20, [FromQuery] string? search = null, [FromQuery] int? brandId = null, [FromQuery] int? categoryId = null, [FromQuery] bool? isActive = null, CancellationToken cancellationToken = default)
         {
             var result = await _productService.GetPagedAsync(page, pageSize, search, brandId, categoryId, isActive, cancellationToken);
@@ -51,6 +51,15 @@ namespace Shop_API.Controllers.ProductControllers
         public async Task<ActionResult<ProductDto>> Edit(int id, [FromBody] EditProductDto request, CancellationToken cancellationToken)
         {
             var result = await _productService.EditAsync(id, request, cancellationToken);
+
+            return Ok(result);
+        }
+
+        [HttpPost("{id:int}/active")]
+        [HasPermission(Permissions.Products.Activate)]
+        public async Task<ActionResult<ProductDto>> SetActive(int id, [FromBody] SetActiveDto request, CancellationToken cancellationToken)
+        {
+            var result = await _productService.EditAsync(id, new EditProductDto { IsActive = request.IsActive, RowVersion = request.RowVersion }, cancellationToken);
 
             return Ok(result);
         }

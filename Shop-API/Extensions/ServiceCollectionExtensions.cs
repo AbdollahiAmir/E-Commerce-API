@@ -277,6 +277,8 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ISettingService, SettingService>();
         services.AddScoped<IReturnService, ReturnService>();
         services.AddScoped<IDiscountService, DiscountService>();
+        services.AddHttpContextAccessor();
+        services.AddScoped<ICurrentUser, CurrentUser>();
         services.AddScoped<IBlogService, BlogService>();
         services.AddScoped<IBlogTaxonomyService, BlogTaxonomyService>();
         services.AddScoped<IBlogCommentService, BlogCommentService>();

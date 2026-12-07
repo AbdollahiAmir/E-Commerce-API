@@ -6,6 +6,7 @@ using Shop_API.DTOs.MediaDTOs;
 using Shop_API.DTOs.VariantDTOs;
 using Shop_API.Exceptions;
 using Shop_API.Logics.Helpers;
+using Shop_API.Logics.IServices.IAuthServices;
 using Shop_API.Logics.IServices.IMediaServices;
 using Shop_API.Logics.IServices.IProductServices;
 using Shop_API.Models.ProductModels;
@@ -28,11 +29,13 @@ namespace Shop_API.Logics.Services.ProductServices
 
         private readonly AppDbContext _context;
         private readonly IMediaService _mediaService;
+        private readonly ICurrentUser _currentUser;
 
-        public VariantService(AppDbContext context, IMediaService mediaService)
+        public VariantService(AppDbContext context, IMediaService mediaService, ICurrentUser currentUser)
         {
             _context = context;
             _mediaService = mediaService;
+            _currentUser = currentUser;
         }
 
         private static string? NormalizeDescription(string? description)
@@ -222,6 +225,11 @@ namespace Shop_API.Logics.Services.ProductServices
 
         public async Task<VariantDto> CreateAsync(CreateVariantDto dto, CancellationToken cancellationToken = default)
         {
+            if (dto.IsActive)
+            {
+                await _currentUser.EnsureCanActivateAsync(cancellationToken);
+            }
+
             var sku = NormalizeSku(dto.Sku);
 
             var price = ValidatePrice(dto.Price ?? throw new ArgumentException("قیمت الزامی است."));
@@ -466,6 +474,8 @@ namespace Shop_API.Logics.Services.ProductServices
 
             if (dto.IsActive.HasValue && dto.IsActive.Value != variant.IsActive)
             {
+                await _currentUser.EnsureCanActivateAsync(cancellationToken);
+
                 variant.IsActive = dto.IsActive.Value;
 
                 changed = true;

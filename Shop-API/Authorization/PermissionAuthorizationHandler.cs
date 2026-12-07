@@ -1,4 +1,5 @@
 ﻿using Microsoft.AspNetCore.Authorization;
+using Shop_API.Constants;
 using Shop_API.Logics.IServices.IAuthServices;
 
 namespace Shop_API.Authorization
@@ -21,7 +22,7 @@ namespace Shop_API.Authorization
 
             var access = await _userAccessService.GetAsync(userId);
 
-            if (access is { IsActive: true } && access.Permissions.Contains(requirement.Permission))
+            if (access is { IsActive: true } && Permissions.IsSatisfied(access.Permissions, requirement.Permission))
             {
                 context.Succeed(requirement);
             }

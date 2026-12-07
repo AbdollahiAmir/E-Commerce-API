@@ -19,6 +19,8 @@ namespace Shop_API.Logics.IServices.IShopServices
 
         Task<PagedResult<DiscountListDto>> GetPagedAsync(int page, int pageSize, string? search, bool? isActive, CancellationToken cancellationToken = default);
 
+        Task<PagedResult<CustomerLookupDto>> SearchCustomersAsync(string? search, int page, int pageSize, CancellationToken cancellationToken = default);
+
         Task<DiscountDto> GetByIdAsync(int id, CancellationToken cancellationToken = default);
 
         Task<PagedResult<DiscountUsageDto>> GetUsagesAsync(int id, int page, int pageSize, CancellationToken cancellationToken = default);

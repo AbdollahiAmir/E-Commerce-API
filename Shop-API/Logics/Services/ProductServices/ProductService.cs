@@ -5,6 +5,7 @@ using Shop_API.DTOs.MediaDTOs;
 using Shop_API.DTOs.ProductDTOs;
 using Shop_API.Exceptions;
 using Shop_API.Logics.Helpers;
+using Shop_API.Logics.IServices.IAuthServices;
 using Shop_API.Logics.IServices.IMediaServices;
 using Shop_API.Logics.IServices.IProductServices;
 using Shop_API.Models.ProductModels;
@@ -21,11 +22,13 @@ namespace Shop_API.Logics.Services.ProductServices
 
         private readonly AppDbContext _context;
         private readonly IMediaService _mediaService;
+        private readonly ICurrentUser _currentUser;
 
-        public ProductService(AppDbContext context, IMediaService mediaService)
+        public ProductService(AppDbContext context, IMediaService mediaService, ICurrentUser currentUser)
         {
             _context = context;
             _mediaService = mediaService;
+            _currentUser = currentUser;
         }
 
         private async Task<CategoryTree> LoadTreeAsync(CancellationToken cancellationToken)
@@ -374,6 +377,8 @@ namespace Shop_API.Logics.Services.ProductServices
 
             if (dto.IsActive.HasValue && dto.IsActive.Value != product.IsActive)
             {
+                await _currentUser.EnsureCanActivateAsync(cancellationToken);
+
                 if (dto.IsActive.Value && !await _context.ProductVariants.AnyAsync(v => v.ProductId == id && v.IsActive, cancellationToken))
                 {
                     throw new ConflictException("محصول بدون نوع فعال قابل فعال‌سازی نیست.");

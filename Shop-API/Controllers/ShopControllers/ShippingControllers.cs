@@ -35,12 +35,12 @@ namespace Shop_API.Controllers.ShopControllers
         public ProvincesController(ILocationService service) => _service = service;
 
         [HttpGet]
-        [HasPermission(Permissions.Shipping.View)]
+        [HasPermission(Permissions.Shipping.Manage)]
         public async Task<ActionResult<IReadOnlyList<ProvinceDto>>> GetAll(CancellationToken cancellationToken)
             => Ok(await _service.GetProvincesAsync(false, cancellationToken));
 
         [HttpGet("{id:int}/cities")]
-        [HasPermission(Permissions.Shipping.View)]
+        [HasPermission(Permissions.Shipping.Manage)]
         public async Task<ActionResult<IReadOnlyList<CityDto>>> Cities(int id, CancellationToken cancellationToken)
             => Ok(await _service.GetCitiesAsync(id, false, cancellationToken));
 

@@ -16,7 +16,7 @@ namespace Shop_API.Controllers.ShopControllers
         public SettingsController(ISettingService service) => _service = service;
 
         [HttpGet]
-        [HasPermission(Permissions.Settings.View)]
+        [HasPermission(Permissions.Settings.Manage)]
         public async Task<ActionResult<IReadOnlyList<SettingDto>>> GetAll(CancellationToken cancellationToken)
             => Ok(await _service.GetAllAsync(cancellationToken));
 

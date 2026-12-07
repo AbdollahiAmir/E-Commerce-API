@@ -8,6 +8,8 @@
 
         public string Group { get; set; } = null!;
 
+        public bool AdminOnly { get; set; }
+
         public bool CanGrant { get; set; }
     }
 }

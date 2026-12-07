@@ -20,7 +20,7 @@ namespace Shop_API.Controllers.AuthControllers
         }
 
         [HttpPost]
-        [HasPermission(Permissions.Roles.Manage)]
+        [HasPermission(Permissions.Users.Manage)]
         public async Task<ActionResult<RoleDto>> Create([FromBody] CreateRoleDto request, CancellationToken cancellationToken)
         {
             var result = await _roleService.CreateAsync(User.GetUserId(), request, cancellationToken);
@@ -29,7 +29,7 @@ namespace Shop_API.Controllers.AuthControllers
         }
 
         [HttpGet]
-        [HasPermission(Permissions.Roles.View)]
+        [HasPermission(Permissions.Users.Manage)]
         public async Task<ActionResult<IReadOnlyList<RoleListDto>>> GetAll(CancellationToken cancellationToken)
         {
             var result = await _roleService.GetAllAsync(User.GetUserId(), cancellationToken);
@@ -38,7 +38,7 @@ namespace Shop_API.Controllers.AuthControllers
         }
 
         [HttpGet("{id:int}")]
-        [HasPermission(Permissions.Roles.View)]
+        [HasPermission(Permissions.Users.Manage)]
         public async Task<ActionResult<RoleDto>> GetById(int id, CancellationToken cancellationToken)
         {
             var result = await _roleService.GetByIdAsync(User.GetUserId(), id, cancellationToken)
@@ -48,7 +48,7 @@ namespace Shop_API.Controllers.AuthControllers
         }
 
         [HttpPatch("{id:int}")]
-        [HasPermission(Permissions.Roles.Manage)]
+        [HasPermission(Permissions.Users.Manage)]
         public async Task<ActionResult<RoleDto>> Edit(int id, [FromBody] EditRoleDto request, CancellationToken cancellationToken)
         {
             var result = await _roleService.EditAsync(User.GetUserId(), id, request, cancellationToken);
@@ -57,7 +57,7 @@ namespace Shop_API.Controllers.AuthControllers
         }
 
         [HttpDelete("{id:int}")]
-        [HasPermission(Permissions.Roles.Manage)]
+        [HasPermission(Permissions.Users.Manage)]
         public async Task<IActionResult> Delete(int id, CancellationToken cancellationToken)
         {
             await _roleService.DeleteAsync(User.GetUserId(), id, cancellationToken);

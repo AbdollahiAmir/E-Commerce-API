@@ -492,6 +492,43 @@ namespace Shop_API.Logics.Services.ShopServices
             };
         }
 
+        public async Task<PagedResult<CustomerLookupDto>> SearchCustomersAsync(string? search, int page, int pageSize, CancellationToken cancellationToken = default)
+        {
+            var skip = ShopHelpers.ToSkip(page, pageSize);
+
+            var customerRoleId = await GetCustomerRoleIdAsync(cancellationToken);
+
+            var query = _context.Users
+                .AsNoTracking()
+                .Where(u => _context.UserRoles.Any(ur => ur.UserId == u.Id && ur.RoleId == customerRoleId)
+                    && !_context.UserRoles.Any(ur => ur.UserId == u.Id && ur.RoleId != customerRoleId));
+
+            var term = search?.Trim();
+
+            if (!string.IsNullOrEmpty(term))
+            {
+                query = query.Where(u => u.FullName.Contains(term) || (u.PhoneNumber != null && u.PhoneNumber.Contains(term)));
+            }
+
+            var totalCount = await query.CountAsync(cancellationToken);
+
+            var items = await query
+                .OrderBy(u => u.FullName)
+                .ThenBy(u => u.Id)
+                .Skip(skip)
+                .Take(pageSize)
+                .Select(u => new CustomerLookupDto { Id = u.Id, FullName = u.FullName, PhoneNumber = u.PhoneNumber })
+                .ToListAsync(cancellationToken);
+
+            return new PagedResult<CustomerLookupDto>
+            {
+                Items = items,
+                Page = page,
+                PageSize = pageSize,
+                TotalCount = totalCount
+            };
+        }
+
         public async Task<DiscountDto> GetByIdAsync(int id, CancellationToken cancellationToken = default)
         {
             var result = await _context.Discounts

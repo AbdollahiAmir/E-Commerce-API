@@ -19,7 +19,7 @@ namespace Shop_API.Controllers.AuthControllers
         }
 
         [HttpGet]
-        [HasPermission(Permissions.Roles.View)]
+        [HasPermission(Permissions.Users.Manage)]
         public async Task<ActionResult<IReadOnlyList<PermissionDto>>> GetAll(CancellationToken cancellationToken)
         {
             var result = await _roleService.GetPermissionsAsync(User.GetUserId(), cancellationToken);

@@ -20,17 +20,17 @@ namespace Shop_API.Controllers.BlogControllers
         public AdminBlogController(IBlogService service) => _service = service;
 
         [HttpGet]
-        [HasPermission(Permissions.Blog.View)]
+        [HasPermission(Permissions.BlogAny)]
         public async Task<ActionResult<PagedResult<BlogPostListDto>>> GetPaged([FromQuery] int page = 1, [FromQuery] int pageSize = 20, [FromQuery] string? search = null, [FromQuery] BlogPostStatus? status = null, [FromQuery] int? categoryId = null, [FromQuery] bool mine = false, [FromQuery] bool trash = false, CancellationToken cancellationToken = default)
             => Ok(await _service.GetPagedAsync(User.GetUserId(), page, pageSize, search, status, categoryId, mine, trash, cancellationToken));
 
         [HttpGet("{id:int}")]
-        [HasPermission(Permissions.Blog.View)]
+        [HasPermission(Permissions.BlogAny)]
         public async Task<ActionResult<BlogPostDto>> GetById(int id, CancellationToken cancellationToken)
             => Ok(await _service.GetByIdAsync(User.GetUserId(), id, cancellationToken));
 
         [HttpPost]
-        [HasPermission(Permissions.Blog.Create)]
+        [HasPermission(Permissions.Blog.Write)]
         public async Task<ActionResult<BlogPostDto>> Create([FromBody] SaveBlogPostDto request, CancellationToken cancellationToken)
         {
             var result = await _service.CreateAsync(User.GetUserId(), request, cancellationToken);
@@ -39,7 +39,7 @@ namespace Shop_API.Controllers.BlogControllers
         }
 
         [HttpPut("{id:int}")]
-        [HasPermission(Permissions.Blog.Edit)]
+        [HasPermission(Permissions.Blog.Write)]
         public async Task<ActionResult<BlogPostDto>> Edit(int id, [FromBody] EditBlogPostDto request, CancellationToken cancellationToken)
             => Ok(await _service.EditAsync(User.GetUserId(), id, request, cancellationToken));
 
