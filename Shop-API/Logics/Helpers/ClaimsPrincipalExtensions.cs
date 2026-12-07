@@ -1,5 +1,5 @@
-﻿using System.Security.Claims;
-using Shop_API.Exceptions;
+﻿using Shop_API.Exceptions;
+using System.Security.Claims;
 
 namespace Shop_API.Logics.Helpers
 {

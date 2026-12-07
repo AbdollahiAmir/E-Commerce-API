@@ -10,7 +10,6 @@ using Shop_API.Logics.IServices.IShopServices;
 using Shop_API.Models.DiscountModels;
 using Shop_API.Models.OrderModels;
 using System.Text.RegularExpressions;
-using static Shop_API.Constants.Permissions;
 
 namespace Shop_API.Logics.Services.ShopServices
 {

@@ -1,6 +1,4 @@
-﻿using System.ComponentModel.DataAnnotations;
-
-namespace Shop_API.DTOs.ShippingDTOs
+﻿namespace Shop_API.DTOs.ShippingDTOs
 {
     public class CityDto
     {

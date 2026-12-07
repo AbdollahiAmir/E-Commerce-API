@@ -1,8 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore;
-using Shop_API.Data;
-using Shop_API.Exceptions;
-
-namespace Shop_API.Logics.Helpers
+﻿namespace Shop_API.Logics.Helpers
 {
     public sealed record VariantSnapshot(
         int Id,

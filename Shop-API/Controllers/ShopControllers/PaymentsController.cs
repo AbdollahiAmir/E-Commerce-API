@@ -1,16 +1,8 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.Options;
-using Shop_API.Authorization;
-using Shop_API.Constants;
-using Shop_API.DTOs.CartDTOs;
-using Shop_API.DTOs.MediaDTOs;
-using Shop_API.DTOs.OrderDTOs;
-using Shop_API.Logics.Helpers;
 using Shop_API.Logics.IServices.IShopServices;
-using Shop_API.Models.OrderModels;
 using Shop_API.Options;
 
 namespace Shop_API.Controllers.ShopControllers

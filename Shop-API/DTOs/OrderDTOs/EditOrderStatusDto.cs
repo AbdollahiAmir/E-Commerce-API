@@ -1,5 +1,5 @@
-﻿using System.ComponentModel.DataAnnotations;
-using Shop_API.Models.OrderModels;
+﻿using Shop_API.Models.OrderModels;
+using System.ComponentModel.DataAnnotations;
 
 namespace Shop_API.DTOs.OrderDTOs
 {

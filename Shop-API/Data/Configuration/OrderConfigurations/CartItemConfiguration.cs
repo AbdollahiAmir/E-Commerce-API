@@ -1,10 +1,7 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Shop_API.Models.AuthModels;
-using Shop_API.Models.DiscountModels;
-using Shop_API.Models.OrderModels;
 using Shop_API.Models.OrderModels.CartModels;
-using static Shop_API.Constants.Permissions;
 
 namespace Shop_API.Data.Configuration.OrderConfigurations
 {

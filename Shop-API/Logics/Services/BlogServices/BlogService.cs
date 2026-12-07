@@ -1,6 +1,4 @@
-﻿using System.Linq.Expressions;
-using System.Text.RegularExpressions;
-using Microsoft.Data.SqlClient;
+﻿using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
 using Shop_API.Constants;
@@ -13,6 +11,8 @@ using Shop_API.Logics.IServices.IAuthServices;
 using Shop_API.Logics.IServices.IBlogServices;
 using Shop_API.Logics.IServices.IMediaServices;
 using Shop_API.Models.BlogModels;
+using System.Linq.Expressions;
+using System.Text.RegularExpressions;
 
 namespace Shop_API.Logics.Services.BlogServices
 {

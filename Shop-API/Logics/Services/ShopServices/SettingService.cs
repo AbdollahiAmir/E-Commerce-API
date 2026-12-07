@@ -1,5 +1,4 @@
-﻿using System.Globalization;
-using Microsoft.Data.SqlClient;
+﻿using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Shop_API.Constants;
 using Shop_API.Data;
@@ -7,6 +6,7 @@ using Shop_API.DTOs.SettingDTOs;
 using Shop_API.Exceptions;
 using Shop_API.Logics.IServices.IShopServices;
 using Shop_API.Models.SettingModels;
+using System.Globalization;
 
 namespace Shop_API.Logics.Services.ShopServices
 {

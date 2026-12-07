@@ -1,8 +1,8 @@
-﻿using System.Text.Json;
-using Microsoft.Extensions.Options;
+﻿using Microsoft.Extensions.Options;
 using Shop_API.Exceptions;
 using Shop_API.Logics.IServices.IShopServices;
 using Shop_API.Options;
+using System.Text.Json;
 
 namespace Shop_API.Logics.Services.PaymentServices
 {

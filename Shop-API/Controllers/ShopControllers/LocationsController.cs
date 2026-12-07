@@ -1,9 +1,6 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Shop_API.Authorization;
-using Shop_API.Constants;
 using Shop_API.DTOs.ShippingDTOs;
-using Shop_API.Logics.Helpers;
 using Shop_API.Logics.IServices.IShopServices;
 
 namespace Shop_API.Controllers.ShopControllers

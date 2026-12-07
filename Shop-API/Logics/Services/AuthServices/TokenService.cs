@@ -1,12 +1,12 @@
-﻿using System.Security.Claims;
-using System.Security.Cryptography;
-using System.Text;
-using Microsoft.AspNetCore.WebUtilities;
+﻿using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
 using Shop_API.Logics.IServices.IAuthServices;
 using Shop_API.Options;
+using System.Security.Claims;
+using System.Security.Cryptography;
+using System.Text;
 
 namespace Shop_API.Logics.Services.AuthServices
 {

@@ -1,13 +1,11 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
-using Shop_API.Authorization;
 using Shop_API.Constants;
 using Shop_API.DTOs.BlogDTOs;
 using Shop_API.DTOs.MediaDTOs;
 using Shop_API.Logics.Helpers;
 using Shop_API.Logics.IServices.IBlogServices;
-using Shop_API.Models.BlogModels;
 
 namespace Shop_API.Controllers.BlogControllers
 {

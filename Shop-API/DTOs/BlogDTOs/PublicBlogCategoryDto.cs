@@ -1,6 +1,4 @@
-﻿using System.ComponentModel.DataAnnotations;
-
-namespace Shop_API.DTOs.BlogDTOs
+﻿namespace Shop_API.DTOs.BlogDTOs
 {
     public class PublicBlogCategoryDto
     {

@@ -1,6 +1,4 @@
-﻿using System.ComponentModel.DataAnnotations;
-
-namespace Shop_API.DTOs.CartDTOs
+﻿namespace Shop_API.DTOs.CartDTOs
 {
     public class CartItemDto
     {

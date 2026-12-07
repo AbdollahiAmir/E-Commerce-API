@@ -1,6 +1,4 @@
-﻿using System.ComponentModel.DataAnnotations;
-using Shop_API.Models.DiscountModels;
-using Shop_API.Models.OrderModels;
+﻿using Shop_API.Models.DiscountModels;
 
 namespace Shop_API.DTOs.DiscountDTOs
 {

@@ -1,5 +1,5 @@
-﻿using System.Text.RegularExpressions;
-using Ganss.Xss;
+﻿using Ganss.Xss;
+using System.Text.RegularExpressions;
 
 namespace Shop_API.Logics.Helpers
 {

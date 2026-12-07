@@ -1,5 +1,4 @@
-﻿using System.Globalization;
-using Microsoft.AspNetCore.Identity;
+﻿using Microsoft.AspNetCore.Identity;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
@@ -10,6 +9,7 @@ using Shop_API.Exceptions;
 using Shop_API.Logics.Helpers;
 using Shop_API.Logics.IServices.IAuthServices;
 using Shop_API.Models.AuthModels;
+using System.Globalization;
 
 namespace Shop_API.Logics.Services.AuthServices
 {

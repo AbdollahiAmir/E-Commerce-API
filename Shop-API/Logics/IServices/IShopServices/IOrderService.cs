@@ -1,7 +1,5 @@
-﻿using Shop_API.DTOs.CartDTOs;
-using Shop_API.DTOs.MediaDTOs;
+﻿using Shop_API.DTOs.MediaDTOs;
 using Shop_API.DTOs.OrderDTOs;
-using Shop_API.DTOs.ShippingDTOs;
 using Shop_API.Models.OrderModels;
 
 namespace Shop_API.Logics.IServices.IShopServices

@@ -1,6 +1,5 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
-using Shop_API.Models.AuthModels;
 using Shop_API.Models.ShippingModels;
 
 namespace Shop_API.Data.Configuration.ShippingConfigurations

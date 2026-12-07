@@ -1,6 +1,5 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
-using Shop_API.Models.AuthModels;
 using Shop_API.Models.OrderModels;
 
 namespace Shop_API.Data.Configuration.OrderConfigurations

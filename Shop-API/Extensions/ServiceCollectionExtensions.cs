@@ -1,6 +1,4 @@
-﻿using System.Text;
-using System.Threading.RateLimiting;
-using Microsoft.AspNetCore.Authentication.JwtBearer;
+﻿using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -23,6 +21,8 @@ using Shop_API.Logics.Services.ProductServices;
 using Shop_API.Logics.Services.ShopServices;
 using Shop_API.Models.AuthModels;
 using Shop_API.Options;
+using System.Text;
+using System.Threading.RateLimiting;
 
 namespace Shop_API.Extensions;
 

@@ -4,7 +4,6 @@ using Shop_API.DTOs.CartDTOs;
 using Shop_API.Exceptions;
 using Shop_API.Logics.Helpers;
 using Shop_API.Logics.IServices.IShopServices;
-using Shop_API.Models.OrderModels;
 using Shop_API.Models.OrderModels.CartModels;
 
 namespace Shop_API.Logics.Services.ShopServices

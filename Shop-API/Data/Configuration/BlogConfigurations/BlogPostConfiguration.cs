@@ -2,7 +2,6 @@
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Shop_API.Models.AuthModels;
 using Shop_API.Models.BlogModels;
-using Shop_API.Models.ProductModels;
 
 namespace Shop_API.Data.Configuration.BlogConfigurations
 {

@@ -1,7 +1,4 @@
-﻿using System.ComponentModel.DataAnnotations;
-using Shop_API.Models.BlogModels;
-
-namespace Shop_API.DTOs.BlogDTOs
+﻿namespace Shop_API.DTOs.BlogDTOs
 {
     public class BlogProductCardDto
     {

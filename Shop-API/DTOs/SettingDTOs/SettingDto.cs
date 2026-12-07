@@ -1,6 +1,4 @@
-﻿using System.ComponentModel.DataAnnotations;
-
-namespace Shop_API.DTOs.SettingDTOs
+﻿namespace Shop_API.DTOs.SettingDTOs
 {
     public class SettingDto
     {

@@ -1,6 +1,6 @@
-﻿using System.Collections.Concurrent;
-using Microsoft.AspNetCore.Authorization;
+﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.Extensions.Options;
+using System.Collections.Concurrent;
 
 namespace Shop_API.Authorization
 {
