@@ -62,6 +62,11 @@
             public const string Manage = "settings.manage";
         }
 
+        public static class Seo
+        {
+            public const string Manage = "seo.manage";
+        }
+
         public static class Users
         {
             public const string View = "users.view";
@@ -70,19 +75,23 @@
 
         public const string MediaPicker =
             Media.Manage + "|" + Products.Create + "|" + Products.Edit + "|" + Brands.Manage + "|" +
-            Categories.Manage + "|" + Blog.Write + "|" + Settings.Manage;
+            Categories.Manage + "|" + Blog.Write + "|" + Settings.Manage + "|" + Seo.Manage;
 
-        public const string BrandRead = Brands.Manage + "|" + Products.View;
+        public const string BrandRead = Brands.Manage + "|" + Products.View + "|" + Seo.Manage;
 
-        public const string CategoryRead = Categories.Manage + "|" + Products.View;
+        public const string CategoryRead = Categories.Manage + "|" + Products.View + "|" + Seo.Manage;
 
-        public const string ProductRead = Products.View + "|" + Discounts.Manage + "|" + Blog.Write;
+        public const string ProductRead = Products.View + "|" + Discounts.Manage + "|" + Blog.Write + "|" + Seo.Manage;
 
-        public const string BlogAny = Blog.Write + "|" + Blog.Publish + "|" + Blog.Delete + "|" + Blog.ManageAll;
+        public const string BlogAny = Blog.Write + "|" + Blog.Publish + "|" + Blog.Delete + "|" + Blog.ManageAll + "|" + Seo.Manage;
+
+        public const string SeoRead =
+            Seo.Manage + "|" + Products.View + "|" + Brands.Manage + "|" + Categories.Manage + "|" +
+            Blog.Write + "|" + Blog.Publish + "|" + Blog.Delete + "|" + Blog.ManageAll + "|" + Blog.Categories;
 
         private static readonly IReadOnlyDictionary<string, string[]> ImpliedBy = new Dictionary<string, string[]>
         {
-            [Products.View] = [Products.Create, Products.Edit, Products.Activate, Products.Delete],
+            [Products.View] = [Products.Create, Products.Edit, Products.Activate, Products.Delete, Seo.Manage],
             [Products.Edit] = [Products.Create],
             [Orders.View] = [Orders.Manage],
             [Discounts.View] = [Discounts.Manage],
@@ -137,6 +146,8 @@
             new(Discounts.Manage, "مدیریت کدهای تخفیف (شامل مشاهده)", "کد تخفیف"),
 
             new(Settings.Manage, "مدیریت تنظیمات سایت", "تنظیمات", true),
+
+            new(Seo.Manage, "مدیریت سئو (مشاهده‌ی همه‌ی محتوا و ویرایش فقط فیلدهای سئو)", "سئو"),
 
             new(Users.View, "مشاهده‌ی کاربران", "کاربران و نقش‌ها"),
             new(Users.Manage, "مدیریت کاربران و نقش‌ها (شامل مشاهده)", "کاربران و نقش‌ها")

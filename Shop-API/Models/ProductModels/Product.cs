@@ -20,6 +20,14 @@
 
         public DateTime? UpdatedAt { get; set; }
 
+        public string? MetaTitle { get; set; }
+
+        public string? MetaDescription { get; set; }
+
+        public string? CanonicalUrl { get; set; }
+
+        public bool NoIndex { get; set; }
+
         public byte[] RowVersion { get; set; } = null!;
 
         public ICollection<Category> Categories { get; set; } = new List<Category>();

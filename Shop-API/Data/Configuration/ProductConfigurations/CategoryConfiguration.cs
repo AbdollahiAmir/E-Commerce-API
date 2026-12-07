@@ -20,6 +20,14 @@ namespace Shop_API.Data.Configuration.ProductConfigurations
                 .IsRequired()
                 .HasMaxLength(200);
 
+            builder.Property(c => c.MetaTitle).HasMaxLength(200);
+
+            builder.Property(c => c.MetaDescription).HasMaxLength(320);
+
+            builder.Property(c => c.CanonicalUrl).HasMaxLength(500);
+
+            builder.Property(c => c.NoIndex).IsRequired().HasDefaultValue(false);
+
             builder.Property(c => c.Description)
                 .HasMaxLength(1000);
 

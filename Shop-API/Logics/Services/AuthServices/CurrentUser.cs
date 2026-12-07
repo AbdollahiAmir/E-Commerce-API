@@ -15,6 +15,8 @@ namespace Shop_API.Logics.Services.AuthServices
             _access = access;
         }
 
+        public int? UserId => int.TryParse(_accessor.HttpContext?.User.FindFirst("sub")?.Value, out var id) ? id : null;
+
         public async Task<bool> HasPermissionAsync(string permission, CancellationToken cancellationToken = default)
         {
             var value = _accessor.HttpContext?.User.FindFirst("sub")?.Value;

@@ -2,6 +2,8 @@
 {
     public interface ICurrentUser
     {
+        int? UserId { get; }
+
         Task<bool> HasPermissionAsync(string permission, CancellationToken cancellationToken = default);
 
         Task EnsureCanActivateAsync(CancellationToken cancellationToken = default);

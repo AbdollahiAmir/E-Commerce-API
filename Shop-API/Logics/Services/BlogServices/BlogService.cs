@@ -129,6 +129,12 @@ namespace Shop_API.Logics.Services.BlogServices
             return access is { IsActive: true } && access.Permissions.Contains(permission);
         }
 
+        private async Task<bool> CanViewAllAsync(int actorId, CancellationToken cancellationToken)
+        {
+            return await HasPermissionAsync(actorId, Permissions.Blog.ManageAll, cancellationToken)
+                || await HasPermissionAsync(actorId, Permissions.Seo.Manage, cancellationToken);
+        }
+
         private async Task EnsureCanModifyAsync(BlogPost post, int actorId, CancellationToken cancellationToken)
         {
             if (post.AuthorUserId == actorId)
@@ -399,8 +405,8 @@ namespace Shop_API.Logics.Services.BlogServices
                 post.Summary = prepared.Summary;
                 post.Content = prepared.Content;
                 post.PlainText = prepared.PlainText;
-                post.MetaTitle = prepared.MetaTitle;
-                post.MetaDescription = prepared.MetaDescription;
+                post.MetaTitle = prepared.MetaTitle ?? post.MetaTitle;
+                post.MetaDescription = prepared.MetaDescription ?? post.MetaDescription;
                 post.CoverMediaId = dto.CoverMediaId;
                 post.CoverAlt = prepared.CoverAlt;
                 post.CategoryId = dto.CategoryId;
@@ -651,7 +657,7 @@ namespace Shop_API.Logics.Services.BlogServices
         {
             var skip = ShopHelpers.ToSkip(page, pageSize);
 
-            var onlyOwn = mine || !await HasPermissionAsync(actorId, Permissions.Blog.ManageAll, cancellationToken);
+            var onlyOwn = mine || !await CanViewAllAsync(actorId, cancellationToken);
 
             var now = DateTime.UtcNow;
 
@@ -724,7 +730,7 @@ namespace Shop_API.Logics.Services.BlogServices
         {
             var result = await GetDtoAsync(id, cancellationToken);
 
-            if (result.AuthorUserId != actorId && !await HasPermissionAsync(actorId, Permissions.Blog.ManageAll, cancellationToken))
+            if (result.AuthorUserId != actorId && !await CanViewAllAsync(actorId, cancellationToken))
             {
                 throw new ForbiddenException(OwnOnlyMessage);
             }
@@ -878,6 +884,8 @@ namespace Shop_API.Logics.Services.BlogServices
                     Content = p.Content,
                     MetaTitle = p.MetaTitle ?? p.Title,
                     MetaDescription = p.MetaDescription ?? p.Summary ?? p.PlainText.Substring(0, 160),
+                    CanonicalUrl = p.CanonicalUrl,
+                    NoIndex = p.NoIndex,
                     CoverMediaId = p.CoverMediaId,
                     CoverAlt = p.CoverAlt,
                     CategoryName = p.Category != null ? p.Category.Name : null,

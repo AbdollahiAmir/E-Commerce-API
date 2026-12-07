@@ -26,6 +26,10 @@ namespace Shop_API.Models.BlogModels
 
         public string? MetaDescription { get; set; }
 
+        public string? CanonicalUrl { get; set; }
+
+        public bool NoIndex { get; set; }
+
         public long ViewCount { get; set; }
 
         public int? CategoryId { get; set; }

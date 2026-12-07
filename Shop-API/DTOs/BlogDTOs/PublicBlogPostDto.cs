@@ -8,6 +8,10 @@
 
         public string? MetaDescription { get; set; }
 
+        public string? CanonicalUrl { get; set; }
+
+        public bool NoIndex { get; set; }
+
         public int CommentCount { get; set; }
 
         public PublicBlogLinkDto? Previous { get; set; }

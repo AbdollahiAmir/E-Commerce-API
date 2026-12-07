@@ -27,6 +27,10 @@ namespace Shop_API.Data.Configuration.BlogConfigurations
 
             builder.Property(p => p.MetaDescription).HasMaxLength(320);
 
+            builder.Property(p => p.CanonicalUrl).HasMaxLength(500);
+
+            builder.Property(p => p.NoIndex).IsRequired().HasDefaultValue(false);
+
             builder.HasIndex(p => p.CategoryId);
 
             builder.HasOne(p => p.Category)
