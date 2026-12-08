@@ -27,17 +27,28 @@ namespace Shop_API.Logics.Services.SeoServices
             _currentUser = currentUser;
         }
 
-        private sealed record Row(
-            int Id,
-            string Name,
-            string Slug,
-            string? MetaTitle,
-            string? MetaDescription,
-            string? CanonicalUrl,
-            bool NoIndex,
-            byte[]? RowVersion,
-            int? AuthorUserId,
-            string? CoverAlt);
+        private sealed class Row
+        {
+            public int Id { get; init; }
+
+            public string Name { get; init; } = null!;
+
+            public string Slug { get; init; } = null!;
+
+            public string? MetaTitle { get; init; }
+
+            public string? MetaDescription { get; init; }
+
+            public string? CanonicalUrl { get; init; }
+
+            public bool NoIndex { get; init; }
+
+            public byte[]? RowVersion { get; init; }
+
+            public int? AuthorUserId { get; init; }
+
+            public string? CoverAlt { get; init; }
+        }
 
         private static string ReadPermission(SeoTarget target) => target switch
         {
@@ -58,12 +69,12 @@ namespace Shop_API.Logics.Services.SeoServices
 
         private IQueryable<Row> Query(SeoTarget target) => target switch
         {
-            SeoTarget.Product => _context.Products.AsNoTracking().Select(x => new Row(x.Id, x.Name, x.Slug, x.MetaTitle, x.MetaDescription, x.CanonicalUrl, x.NoIndex, x.RowVersion, null, null)),
-            SeoTarget.Brand => _context.Brands.AsNoTracking().Select(x => new Row(x.Id, x.Name, x.Slug, x.MetaTitle, x.MetaDescription, x.CanonicalUrl, x.NoIndex, x.RowVersion, null, null)),
-            SeoTarget.Category => _context.Categories.AsNoTracking().Select(x => new Row(x.Id, x.Name, x.Slug, x.MetaTitle, x.MetaDescription, x.CanonicalUrl, x.NoIndex, x.RowVersion, null, null)),
-            SeoTarget.BlogPost => _context.BlogPosts.AsNoTracking().Where(x => x.DeletedAt == null).Select(x => new Row(x.Id, x.Title, x.Slug, x.MetaTitle, x.MetaDescription, x.CanonicalUrl, x.NoIndex, x.RowVersion, x.AuthorUserId, x.CoverAlt)),
-            SeoTarget.BlogCategory => _context.BlogCategories.AsNoTracking().Select(x => new Row(x.Id, x.Name, x.Slug, x.MetaTitle, x.MetaDescription, x.CanonicalUrl, x.NoIndex, x.RowVersion, null, null)),
-            SeoTarget.BlogTag => _context.BlogTags.AsNoTracking().Select(x => new Row(x.Id, x.Name, x.Slug, x.MetaTitle, x.MetaDescription, x.CanonicalUrl, x.NoIndex, null, null, null)),
+            SeoTarget.Product => _context.Products.AsNoTracking().Select(x => new Row { Id = x.Id, Name = x.Name, Slug = x.Slug, MetaTitle = x.MetaTitle, MetaDescription = x.MetaDescription, CanonicalUrl = x.CanonicalUrl, NoIndex = x.NoIndex, RowVersion = x.RowVersion }),
+            SeoTarget.Brand => _context.Brands.AsNoTracking().Select(x => new Row { Id = x.Id, Name = x.Name, Slug = x.Slug, MetaTitle = x.MetaTitle, MetaDescription = x.MetaDescription, CanonicalUrl = x.CanonicalUrl, NoIndex = x.NoIndex, RowVersion = x.RowVersion }),
+            SeoTarget.Category => _context.Categories.AsNoTracking().Select(x => new Row { Id = x.Id, Name = x.Name, Slug = x.Slug, MetaTitle = x.MetaTitle, MetaDescription = x.MetaDescription, CanonicalUrl = x.CanonicalUrl, NoIndex = x.NoIndex, RowVersion = x.RowVersion }),
+            SeoTarget.BlogPost => _context.BlogPosts.AsNoTracking().Where(x => x.DeletedAt == null).Select(x => new Row { Id = x.Id, Name = x.Title, Slug = x.Slug, MetaTitle = x.MetaTitle, MetaDescription = x.MetaDescription, CanonicalUrl = x.CanonicalUrl, NoIndex = x.NoIndex, RowVersion = x.RowVersion, AuthorUserId = x.AuthorUserId, CoverAlt = x.CoverAlt }),
+            SeoTarget.BlogCategory => _context.BlogCategories.AsNoTracking().Select(x => new Row { Id = x.Id, Name = x.Name, Slug = x.Slug, MetaTitle = x.MetaTitle, MetaDescription = x.MetaDescription, CanonicalUrl = x.CanonicalUrl, NoIndex = x.NoIndex, RowVersion = x.RowVersion }),
+            SeoTarget.BlogTag => _context.BlogTags.AsNoTracking().Select(x => new Row { Id = x.Id, Name = x.Name, Slug = x.Slug, MetaTitle = x.MetaTitle, MetaDescription = x.MetaDescription, CanonicalUrl = x.CanonicalUrl, NoIndex = x.NoIndex }),
             _ => throw new ArgumentException("نوع مورد نامعتبر است.")
         };
 
