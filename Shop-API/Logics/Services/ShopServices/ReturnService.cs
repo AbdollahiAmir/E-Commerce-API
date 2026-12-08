@@ -82,6 +82,11 @@ namespace Shop_API.Logics.Services.ShopServices
                         throw new ArgumentException("یکی از اقلام انتخاب‌شده متعلق به این سفارش نیست.");
                     }
 
+                    if (orderItem.IsDownloadable)
+                    {
+                        throw new ConflictException($"محصول دانلودی «{orderItem.ProductName}» قابل مرجوع کردن نیست.");
+                    }
+
                     if (item.Quantity > orderItem.Quantity - returned.GetValueOrDefault(item.OrderItemId))
                     {
                         throw new ConflictException($"تعداد مرجوعی «{orderItem.ProductName}» بیشتر از تعداد قابل مرجوع است.");

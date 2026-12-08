@@ -47,11 +47,22 @@ namespace Shop_API.Logics.Services.ShopServices
             order.AddHistory(from, userId, now, note);
         }
 
+        public static void CompleteIfDigital(this Order order, DateTime now)
+        {
+            if (!order.IsDigitalOnly)
+            {
+                return;
+            }
+
+            order.SetStatus(OrderStatus.Delivered, null, now, "تحویل خودکار محصول دانلودی");
+            order.DeliveredAt = now;
+        }
+
         public static async Task RestoreStockAsync(this AppDbContext context, int orderId, CancellationToken cancellationToken)
         {
             var items = await context.OrderItems
                 .AsNoTracking()
-                .Where(i => i.OrderId == orderId && i.ProductVariantId != null)
+                .Where(i => i.OrderId == orderId && i.ProductVariantId != null && !i.IsDownloadable)
                 .OrderBy(i => i.ProductVariantId)
                 .Select(i => new { VariantId = i.ProductVariantId!.Value, i.Quantity })
                 .ToListAsync(cancellationToken);

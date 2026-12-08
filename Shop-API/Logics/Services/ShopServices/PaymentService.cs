@@ -63,6 +63,7 @@ namespace Shop_API.Logics.Services.ShopServices
 
                 free.SetStatus(OrderStatus.Paid, userId, paidAt, "سفارش بدون مبلغ");
                 free.PaidAt = paidAt;
+                free.CompleteIfDigital(paidAt);
 
                 await _context.SaveChangesAsync(cancellationToken);
 
@@ -279,6 +280,7 @@ namespace Shop_API.Logics.Services.ShopServices
             {
                 order.SetStatus(OrderStatus.Paid, null, now, "پرداخت آنلاین");
                 order.PaidAt = now;
+                order.CompleteIfDigital(now);
 
                 payment.Status = PaymentStatus.Succeeded;
             }

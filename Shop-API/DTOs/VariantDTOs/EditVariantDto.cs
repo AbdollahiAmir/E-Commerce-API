@@ -18,6 +18,11 @@ namespace Shop_API.DTOs.VariantDTOs
         [Range(0d, 1000000000000d, ErrorMessage = "قیمت باید بین صفر و یک تریلیون باشد.")]
         public decimal? Price { get; set; }
 
+        [Range(0d, 1000000000000d, ErrorMessage = "قیمت تمام‌شده باید بین صفر و یک تریلیون باشد.")]
+        public decimal? CostPrice { get; set; }
+
+        public bool RemoveCostPrice { get; set; }
+
         [Range(0, int.MaxValue, ErrorMessage = "موجودی نمی‌تواند منفی باشد.")]
         public int? StockQuantity { get; set; }
 

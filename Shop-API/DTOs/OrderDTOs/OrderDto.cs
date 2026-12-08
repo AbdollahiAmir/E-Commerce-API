@@ -10,6 +10,8 @@ namespace Shop_API.DTOs.OrderDTOs
 
         public OrderStatus Status { get; set; }
 
+        public bool IsDigitalOnly { get; set; }
+
         public decimal ItemsTotal { get; set; }
 
         public decimal ShippingCost { get; set; }

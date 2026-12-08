@@ -57,6 +57,11 @@
             public const string Manage = "discounts.manage";
         }
 
+        public static class Reports
+        {
+            public const string View = "reports.view";
+        }
+
         public static class Settings
         {
             public const string Manage = "settings.manage";
@@ -144,6 +149,8 @@
 
             new(Discounts.View, "مشاهده‌ی کدهای تخفیف", "کد تخفیف"),
             new(Discounts.Manage, "مدیریت کدهای تخفیف (شامل مشاهده)", "کد تخفیف"),
+
+            new(Reports.View, "مشاهده‌ی گزارش‌های فروش، سود و انبار", "گزارش‌ها"),
 
             new(Settings.Manage, "مدیریت تنظیمات سایت", "تنظیمات", true),
 

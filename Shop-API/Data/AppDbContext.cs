@@ -25,6 +25,8 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, ApplicationRole, 
     public DbSet<VariantAttribute> VariantAttributes => Set<VariantAttribute>();
     public DbSet<ProductVariantImage> ProductVariantImages => Set<ProductVariantImage>();
     public DbSet<ProductImage> ProductImages => Set<ProductImage>();
+    public DbSet<ProductFile> ProductFiles => Set<ProductFile>();
+    public DbSet<DownloadRecord> DownloadRecords => Set<DownloadRecord>();
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
     public DbSet<Province> Provinces => Set<Province>();
     public DbSet<City> Cities => Set<City>();

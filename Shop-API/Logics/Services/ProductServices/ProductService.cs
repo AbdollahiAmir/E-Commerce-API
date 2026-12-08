@@ -8,6 +8,7 @@ using Shop_API.Logics.Helpers;
 using Shop_API.Logics.IServices.IAuthServices;
 using Shop_API.Logics.IServices.IMediaServices;
 using Shop_API.Logics.IServices.IProductServices;
+using Shop_API.Models.OrderModels;
 using Shop_API.Models.ProductModels;
 
 namespace Shop_API.Logics.Services.ProductServices
@@ -23,9 +24,11 @@ namespace Shop_API.Logics.Services.ProductServices
         private readonly AppDbContext _context;
         private readonly IMediaService _mediaService;
         private readonly ICurrentUser _currentUser;
+        private readonly IDownloadStorage _downloadStorage;
 
-        public ProductService(AppDbContext context, IMediaService mediaService, ICurrentUser currentUser)
+        public ProductService(AppDbContext context, IMediaService mediaService, ICurrentUser currentUser, IDownloadStorage downloadStorage)
         {
+            _downloadStorage = downloadStorage;
             _context = context;
             _mediaService = mediaService;
             _currentUser = currentUser;
@@ -112,8 +115,13 @@ namespace Shop_API.Logics.Services.ProductServices
             {
                 throw new ConflictException("این محصول هم‌زمان توسط عملیات دیگری تغییر کرده است. لطفاً دوباره تلاش کنید.");
             }
-            catch (DbUpdateException exception) when (exception.GetBaseException() is SqlException { Number: 2601 or 2627 })
+            catch (DbUpdateException exception) when (exception.GetBaseException() is SqlException { Number: 2601 or 2627 } sqlException)
             {
+                if (sqlException.Message.Contains("IX_ProductVariants_SKU", StringComparison.OrdinalIgnoreCase))
+                {
+                    throw new ConflictException("این SKU قبلاً ثبت شده است.");
+                }
+
                 throw new ConflictException("این نشانی (Slug) هم‌زمان توسط محصول دیگری ثبت شد. لطفاً دوباره تلاش کنید.");
             }
             catch (DbUpdateException exception) when (exception.GetBaseException() is SqlException { Number: 547 })
@@ -125,6 +133,31 @@ namespace Shop_API.Logics.Services.ProductServices
         private async Task<ProductDto> GetRequiredDtoAsync(int id, CancellationToken cancellationToken)
         {
             return await GetByIdAsync(id, cancellationToken) ?? throw new NotFoundException("محصول مورد نظر یافت نشد.");
+        }
+
+        private async Task<ProductVariant> BuildDefaultVariantAsync(CreateProductDto dto, CancellationToken cancellationToken)
+        {
+            var sku = VariantService.NormalizeSku(dto.Sku);
+
+            var price = VariantService.ValidatePrice(dto.Price ?? throw new ArgumentException("قیمت الزامی است."));
+
+            if (await _context.ProductVariants.AnyAsync(v => v.SKU == sku, cancellationToken))
+            {
+                throw new ConflictException("این SKU قبلاً ثبت شده است.");
+            }
+
+            return new ProductVariant
+            {
+                SKU = sku,
+                Price = price,
+                CostPrice = dto.CostPrice.HasValue ? VariantService.ValidatePrice(dto.CostPrice.Value) : null,
+                StockQuantity = dto.Type == ProductType.Downloadable ? 0 : VariantService.ValidateStock(dto.StockQuantity),
+                UseProductDescription = true,
+                UseProductImages = true,
+                IsActive = true,
+                CombinationKey = VariantCombinationKey.Build([]),
+                CreatedAt = DateTime.UtcNow
+            };
         }
 
         public async Task<ProductDto> CreateAsync(CreateProductDto dto, CancellationToken cancellationToken = default)
@@ -140,6 +173,13 @@ namespace Shop_API.Logics.Services.ProductServices
             {
                 throw new ArgumentException("محصول جدید هنوز نوع فعالی ندارد. ابتدا آن را غیرفعال بسازید و پس از افزودن نوع فعال، فعالش کنید.");
             }
+
+            if (!Enum.IsDefined(dto.Type))
+            {
+                throw new ArgumentException("نوع محصول معتبر نیست.");
+            }
+
+            var defaultVariant = dto.Type == ProductType.Variable ? null : await BuildDefaultVariantAsync(dto, cancellationToken);
 
             var categories = await LoadCategoriesAsync((dto.CategoryIds ?? []).Distinct().ToList(), cancellationToken);
 
@@ -159,8 +199,16 @@ namespace Shop_API.Logics.Services.ProductServices
                 Description = NormalizeDescription(dto.Description),
                 BrandId = dto.BrandId,
                 IsActive = dto.IsActive,
+                Type = dto.Type,
+                DownloadLimit = dto.Type == ProductType.Downloadable && dto.DownloadLimit > 0 ? dto.DownloadLimit : null,
+                DownloadExpiryDays = dto.Type == ProductType.Downloadable && dto.DownloadExpiryDays > 0 ? dto.DownloadExpiryDays : null,
                 CreatedAt = DateTime.UtcNow
             };
+
+            if (defaultVariant != null)
+            {
+                product.Variants.Add(defaultVariant);
+            }
 
             foreach (var category in categories)
             {
@@ -239,6 +287,7 @@ namespace Shop_API.Logics.Services.ProductServices
                 BrandName = p.Brand != null ? p.Brand.Name : null,
                 IsActive = p.IsActive,
                 VariantCount = p.Variants.Count(),
+                Type = p.Type,
                 CreatedAt = p.CreatedAt
             }).ToListAsync(cancellationToken);
 
@@ -270,6 +319,10 @@ namespace Shop_API.Logics.Services.ProductServices
                 }).ToList(),
                 IsActive = p.IsActive,
                 VariantCount = p.Variants.Count(),
+                Type = p.Type,
+                DefaultVariantId = p.Type == ProductType.Variable ? null : p.Variants.Select(v => (int?)v.Id).FirstOrDefault(),
+                DownloadLimit = p.DownloadLimit,
+                DownloadExpiryDays = p.DownloadExpiryDays,
                 CreatedAt = p.CreatedAt,
                 UpdatedAt = p.UpdatedAt
             }).FirstOrDefaultAsync(cancellationToken);
@@ -375,6 +428,26 @@ namespace Shop_API.Logics.Services.ProductServices
                 }
             }
 
+            if (dto.DownloadLimit.HasValue || dto.DownloadExpiryDays.HasValue)
+            {
+                if (product.Type != ProductType.Downloadable)
+                {
+                    throw new ArgumentException("محدودیت دانلود فقط برای محصول دانلودی است.");
+                }
+
+                var limit = dto.DownloadLimit.HasValue ? (dto.DownloadLimit > 0 ? dto.DownloadLimit : null) : product.DownloadLimit;
+
+                var expiry = dto.DownloadExpiryDays.HasValue ? (dto.DownloadExpiryDays > 0 ? dto.DownloadExpiryDays : null) : product.DownloadExpiryDays;
+
+                if (limit != product.DownloadLimit || expiry != product.DownloadExpiryDays)
+                {
+                    product.DownloadLimit = limit;
+                    product.DownloadExpiryDays = expiry;
+
+                    changed = true;
+                }
+            }
+
             if (dto.IsActive.HasValue && dto.IsActive.Value != product.IsActive)
             {
                 await _currentUser.EnsureCanActivateAsync(cancellationToken);
@@ -382,6 +455,11 @@ namespace Shop_API.Logics.Services.ProductServices
                 if (dto.IsActive.Value && !await _context.ProductVariants.AnyAsync(v => v.ProductId == id && v.IsActive, cancellationToken))
                 {
                     throw new ConflictException("محصول بدون نوع فعال قابل فعال‌سازی نیست.");
+                }
+
+                if (dto.IsActive.Value && product.Type == ProductType.Downloadable && !await _context.ProductFiles.AnyAsync(f => f.ProductId == id, cancellationToken))
+                {
+                    throw new ConflictException("محصول دانلودی بدون فایل قابل فعال‌سازی نیست.");
                 }
 
                 product.IsActive = dto.IsActive.Value;
@@ -424,6 +502,28 @@ namespace Shop_API.Logics.Services.ProductServices
                 .Select(i => i.MediaId)
                 .ToListAsync(cancellationToken));
 
+            var storageKeys = new List<string>();
+
+            if (product.Type == ProductType.Downloadable)
+            {
+                var sold = await _context.OrderItems.AnyAsync(i => i.ProductId == id && i.IsDownloadable
+                    && i.Order.Status != OrderStatus.Cancelled && i.Order.Status != OrderStatus.Expired, cancellationToken);
+
+                if (sold)
+                {
+                    throw new ConflictException("این محصول دانلودی فروخته شده و خریداران به فایل آن دسترسی دارند. به‌جای حذف، غیرفعالش کنید.");
+                }
+
+                storageKeys = await _context.ProductFiles
+                    .Where(f => f.ProductId == id && f.StorageKey != null)
+                    .Select(f => f.StorageKey!)
+                    .ToListAsync(cancellationToken);
+
+                await _context.DownloadRecords
+                    .Where(r => r.ProductFile.ProductId == id)
+                    .ExecuteDeleteAsync(cancellationToken);
+            }
+
             _context.Products.Remove(product);
 
             await SaveAsync(DeleteBlockedMessage, cancellationToken);
@@ -433,6 +533,11 @@ namespace Shop_API.Logics.Services.ProductServices
             if (mediaIds.Count > 0)
             {
                 await _mediaService.DeleteIfUnusedAsync(mediaIds);
+            }
+
+            foreach (var key in storageKeys)
+            {
+                _downloadStorage.Delete(key);
             }
         }
     }

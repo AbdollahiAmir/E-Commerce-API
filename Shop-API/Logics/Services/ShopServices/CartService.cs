@@ -53,13 +53,16 @@ namespace Shop_API.Logics.Services.ShopServices
                     Quantity = item.Quantity,
                     LineTotal = variant.Price * item.Quantity,
                     AvailableQuantity = available,
-                    IsAvailable = item.Quantity <= available
+                    IsAvailable = item.Quantity <= available,
+                    IsDownloadable = variant.IsDownloadable
                 });
             }
 
             result.ItemsTotal = result.Items.Where(i => i.IsAvailable).Sum(i => i.LineTotal);
 
             result.CanCheckout = result.Items.Count > 0 && result.Items.All(i => i.IsAvailable);
+
+            result.RequiresShipping = result.Items.Any(i => !i.IsDownloadable);
 
             return result;
         }
@@ -80,6 +83,11 @@ namespace Shop_API.Logics.Services.ShopServices
             if (!variants.TryGetValue(variantId, out var variant) || !variant.IsSellable)
             {
                 throw new NotFoundException("این کالا در دسترس نیست.");
+            }
+
+            if (variant.IsDownloadable && quantity > 1)
+            {
+                throw new ConflictException("از هر محصول دانلودی فقط یک عدد قابل خرید است.");
             }
 
             if (quantity > variant.Stock)

@@ -12,6 +12,12 @@
 
         public bool IsActive { get; set; } = false;
 
+        public ProductType Type { get; set; }
+
+        public int? DownloadLimit { get; set; }
+
+        public int? DownloadExpiryDays { get; set; }
+
         public int? BrandId { get; set; }
 
         public Brand? Brand { get; set; }
@@ -35,5 +41,7 @@
         public ICollection<ProductVariant> Variants { get; set; } = new List<ProductVariant>();
 
         public ICollection<ProductImage> Images { get; set; } = new List<ProductImage>();
+
+        public ICollection<ProductFile> Files { get; set; } = new List<ProductFile>();
     }
 }

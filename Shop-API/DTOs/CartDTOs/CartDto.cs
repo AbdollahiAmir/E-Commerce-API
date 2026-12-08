@@ -7,5 +7,7 @@
         public decimal ItemsTotal { get; set; }
 
         public bool CanCheckout { get; set; }
+
+        public bool RequiresShipping { get; set; }
     }
 }

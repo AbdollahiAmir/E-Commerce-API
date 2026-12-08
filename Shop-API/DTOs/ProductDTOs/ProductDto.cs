@@ -1,4 +1,6 @@
-﻿namespace Shop_API.DTOs.ProductDTOs
+﻿using Shop_API.Models.ProductModels;
+
+namespace Shop_API.DTOs.ProductDTOs
 {
     public class ProductDto
     {
@@ -19,6 +21,14 @@
         public bool IsActive { get; set; }
 
         public int VariantCount { get; set; }
+
+        public ProductType Type { get; set; }
+
+        public int? DefaultVariantId { get; set; }
+
+        public int? DownloadLimit { get; set; }
+
+        public int? DownloadExpiryDays { get; set; }
 
         public DateTime CreatedAt { get; set; }
 

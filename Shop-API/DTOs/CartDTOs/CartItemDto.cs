@@ -23,5 +23,7 @@
         public int AvailableQuantity { get; set; }
 
         public bool IsAvailable { get; set; }
+
+        public bool IsDownloadable { get; set; }
     }
 }

@@ -8,6 +8,8 @@
 
         public OrderStatus Status { get; set; }
 
+        public bool IsDigitalOnly { get; set; }
+
         public decimal ItemsTotal { get; set; }
 
         public decimal DiscountAmount { get; set; }

@@ -9,5 +9,9 @@
         Guid? ImageMediaId,
         decimal Price,
         int Stock,
-        bool IsSellable);
+        bool IsSellable,
+        bool IsDownloadable,
+        decimal? CostPrice,
+        int? DownloadLimit,
+        int? DownloadExpiryDays);
 }

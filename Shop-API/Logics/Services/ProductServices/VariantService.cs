@@ -1,6 +1,7 @@
 ﻿
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
+using Shop_API.Constants;
 using Shop_API.Data;
 using Shop_API.DTOs.MediaDTOs;
 using Shop_API.DTOs.VariantDTOs;
@@ -38,6 +39,11 @@ namespace Shop_API.Logics.Services.ProductServices
             _currentUser = currentUser;
         }
 
+        private Task<ProductType> GetProductTypeAsync(int productId, CancellationToken cancellationToken)
+        {
+            return _context.Products.Where(p => p.Id == productId).Select(p => p.Type).FirstAsync(cancellationToken);
+        }
+
         private static string? NormalizeDescription(string? description)
         {
             var value = description?.Trim();
@@ -66,7 +72,7 @@ namespace Shop_API.Logics.Services.ProductServices
             return productId;
         }
 
-        private static string NormalizeSku(string? sku)
+        internal static string NormalizeSku(string? sku)
         {
             var value = (sku ?? string.Empty).Trim().ToUpperInvariant();
 
@@ -78,7 +84,7 @@ namespace Shop_API.Logics.Services.ProductServices
             return value;
         }
 
-        private static decimal ValidatePrice(decimal price)
+        internal static decimal ValidatePrice(decimal price)
         {
             if (price < 0 || price > MaxPrice)
             {
@@ -93,7 +99,7 @@ namespace Shop_API.Logics.Services.ProductServices
             return price;
         }
 
-        private static int ValidateStock(int stock)
+        internal static int ValidateStock(int stock)
         {
             if (stock < 0)
             {
@@ -251,6 +257,11 @@ namespace Shop_API.Logics.Services.ProductServices
                 throw new ArgumentException("محصول انتخاب‌شده یافت نشد.");
             }
 
+            if (await GetProductTypeAsync(dto.ProductId, cancellationToken) != ProductType.Variable)
+            {
+                throw new ConflictException("محصول ساده یا دانلودی تنوع ندارد.");
+            }
+
             var skuExists = await _context.ProductVariants.AnyAsync(v => v.SKU == sku, cancellationToken);
 
             if (skuExists)
@@ -272,6 +283,7 @@ namespace Shop_API.Logics.Services.ProductServices
                 UseProductDescription = dto.UseProductDescription,
                 UseProductImages = dto.UseProductImages,
                 Price = price,
+                CostPrice = dto.CostPrice.HasValue ? ValidatePrice(dto.CostPrice.Value) : null,
                 StockQuantity = stock,
                 IsActive = dto.IsActive,
                 CombinationKey = key,
@@ -357,9 +369,9 @@ namespace Shop_API.Logics.Services.ProductServices
             };
         }
 
-        public Task<VariantDto?> GetByIdAsync(int id, CancellationToken cancellationToken = default)
+        public async Task<VariantDto?> GetByIdAsync(int id, CancellationToken cancellationToken = default)
         {
-            return _context.ProductVariants.AsNoTracking().Where(v => v.Id == id).Select(v => new VariantDto
+            var result = await _context.ProductVariants.AsNoTracking().Where(v => v.Id == id).Select(v => new VariantDto
             {
                 Id = v.Id,
                 RowVersion = v.RowVersion,
@@ -370,6 +382,7 @@ namespace Shop_API.Logics.Services.ProductServices
                 UseProductDescription = v.UseProductDescription,
                 UseProductImages = v.UseProductImages,
                 Price = v.Price,
+                CostPrice = v.CostPrice,
                 StockQuantity = v.StockQuantity,
                 IsActive = v.IsActive,
                 Attributes = v.AttributeValues.OrderBy(a => a.ProductAttribute.Name).Select(a => new VariantAttributeValueDto
@@ -384,6 +397,13 @@ namespace Shop_API.Logics.Services.ProductServices
                 CreatedAt = v.CreatedAt,
                 UpdatedAt = v.UpdatedAt
             }).FirstOrDefaultAsync(cancellationToken);
+
+            if (result != null && !await _currentUser.HasPermissionAsync(Permissions.Products.Edit, cancellationToken))
+            {
+                result.CostPrice = null;
+            }
+
+            return result;
         }
 
         public async Task<VariantDto> EditAsync(int id, EditVariantDto dto, CancellationToken cancellationToken = default)
@@ -397,7 +417,36 @@ namespace Shop_API.Logics.Services.ProductServices
 
             RowVersionGuard.EnsureCurrent(variant.RowVersion, dto.RowVersion);
 
+            var productType = await GetProductTypeAsync(variant.ProductId, cancellationToken);
+
+            if (productType != ProductType.Variable && dto.Attributes is { Count: > 0 })
+            {
+                throw new ArgumentException("محصول ساده یا دانلودی ویژگی تنوع ندارد.");
+            }
+
+            if (productType == ProductType.Downloadable && dto.StockQuantity.HasValue)
+            {
+                throw new ArgumentException("محصول دانلودی موجودی ندارد.");
+            }
+
+            if (dto.CostPrice.HasValue && dto.RemoveCostPrice)
+            {
+                throw new ArgumentException("نمی‌توان هم‌زمان قیمت تمام‌شده را تعیین و حذف کرد.");
+            }
+
             var changed = false;
+
+            if (dto.CostPrice.HasValue || dto.RemoveCostPrice)
+            {
+                var cost = dto.CostPrice.HasValue ? ValidatePrice(dto.CostPrice.Value) : (decimal?)null;
+
+                if (cost != variant.CostPrice)
+                {
+                    variant.CostPrice = cost;
+
+                    changed = true;
+                }
+            }
 
             if (dto.Sku != null)
             {
@@ -558,6 +607,11 @@ namespace Shop_API.Logics.Services.ProductServices
 
             var now = DateTime.UtcNow;
 
+            if (await _context.ProductVariants.AnyAsync(v => v.Id == id && v.Product.Type == ProductType.Downloadable, cancellationToken))
+            {
+                throw new ConflictException("محصول دانلودی موجودی ندارد.");
+            }
+
             var query = _context.ProductVariants.Where(v => v.Id == id);
 
             query = delta > 0
@@ -588,6 +642,11 @@ namespace Shop_API.Logics.Services.ProductServices
             var productId = await LockOwnerProductAsync(id, cancellationToken);
 
             var variant = await _context.ProductVariants.FirstOrDefaultAsync(v => v.Id == id, cancellationToken) ?? throw new NotFoundException("نوع محصول مورد نظر یافت نشد.");
+
+            if (await GetProductTypeAsync(productId, cancellationToken) != ProductType.Variable)
+            {
+                throw new ConflictException("تنوع پیش‌فرض محصول ساده یا دانلودی قابل حذف نیست. خود محصول را حذف کنید.");
+            }
 
             var mediaIds = await _context.ProductVariantImages
                 .AsNoTracking()

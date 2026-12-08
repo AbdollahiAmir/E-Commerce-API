@@ -950,7 +950,7 @@ namespace Shop_API.Logics.Services.BlogServices
                         Name = p.Name,
                         Slug = p.Slug,
                         MinPrice = p.Variants.Where(v => v.IsActive).Min(v => v.Price),
-                        InStock = p.Variants.Any(v => v.IsActive && v.StockQuantity > 0),
+                        InStock = p.Type == Shop_API.Models.ProductModels.ProductType.Downloadable || p.Variants.Any(v => v.IsActive && v.StockQuantity > 0),
                         ImageMediaId = p.Images.OrderByDescending(i => i.IsMain).ThenBy(i => i.DisplayOrder).Select(i => (Guid?)i.MediaId).FirstOrDefault(),
                         ImageAlt = p.Images.OrderByDescending(i => i.IsMain).ThenBy(i => i.DisplayOrder).Select(i => i.AltText).FirstOrDefault()
                     })

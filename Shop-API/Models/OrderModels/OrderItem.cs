@@ -27,5 +27,13 @@ namespace Shop_API.Models.OrderModels
         public decimal DiscountAmount { get; set; }
 
         public int Quantity { get; set; }
+
+        public decimal? UnitCost { get; set; }
+
+        public bool IsDownloadable { get; set; }
+
+        public int? DownloadLimit { get; set; }
+
+        public int? DownloadExpiryDays { get; set; }
     }
 }

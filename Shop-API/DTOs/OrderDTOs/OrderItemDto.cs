@@ -19,5 +19,7 @@
         public decimal DiscountAmount { get; set; }
 
         public int Quantity { get; set; }
+
+        public bool IsDownloadable { get; set; }
     }
 }

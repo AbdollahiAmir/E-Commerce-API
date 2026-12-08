@@ -18,6 +18,8 @@
 
         public decimal Price { get; set; }
 
+        public decimal? CostPrice { get; set; }
+
         public int StockQuantity { get; set; }
 
         public bool IsActive { get; set; }

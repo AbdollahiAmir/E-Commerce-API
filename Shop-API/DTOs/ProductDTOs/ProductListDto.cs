@@ -1,4 +1,6 @@
-﻿namespace Shop_API.DTOs.ProductDTOs
+﻿using Shop_API.Models.ProductModels;
+
+namespace Shop_API.DTOs.ProductDTOs
 {
     public class ProductListDto
     {
@@ -15,6 +17,8 @@
         public bool IsActive { get; set; }
 
         public int VariantCount { get; set; }
+
+        public ProductType Type { get; set; }
 
         public DateTime CreatedAt { get; set; }
     }

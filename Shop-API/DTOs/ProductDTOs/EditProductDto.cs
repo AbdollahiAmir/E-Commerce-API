@@ -24,6 +24,12 @@ namespace Shop_API.DTOs.ProductDTOs
 
         public bool? IsActive { get; set; }
 
+        [Range(0, 1000, ErrorMessage = "تعداد دفعات دانلود باید بین ۰ تا ۱۰۰۰ باشد.")]
+        public int? DownloadLimit { get; set; }
+
+        [Range(0, 3650, ErrorMessage = "مدت اعتبار دانلود باید بین ۰ تا ۳۶۵۰ روز باشد.")]
+        public int? DownloadExpiryDays { get; set; }
+
         [Required(ErrorMessage = "نسخه‌ی رکورد (rowVersion) الزامی است.")]
         public byte[] RowVersion { get; set; } = null!;
     }

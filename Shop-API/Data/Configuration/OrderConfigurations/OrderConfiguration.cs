@@ -45,6 +45,8 @@ namespace Shop_API.Data.Configuration.OrderConfigurations
 
             builder.HasIndex(o => o.UserId);
 
+            builder.HasIndex(o => o.PaidAt);
+
             builder.HasIndex(o => new { o.Status, o.ExpiresAt });
 
             builder.HasOne<ApplicationUser>()

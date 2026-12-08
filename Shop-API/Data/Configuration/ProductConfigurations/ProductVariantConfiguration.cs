@@ -36,6 +36,9 @@ namespace Shop_API.Data.Configuration.ProductConfigurations
                 .HasPrecision(18, 2)
                 .IsRequired();
 
+            builder.Property(v => v.CostPrice)
+                .HasPrecision(18, 2);
+
             builder.Property(v => v.StockQuantity)
                 .IsRequired()
                 .HasDefaultValue(0);

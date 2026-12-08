@@ -20,6 +20,8 @@ namespace Shop_API.Data.Configuration.OrderConfigurations
 
             builder.Property(i => i.DiscountAmount).HasPrecision(18, 2);
 
+            builder.Property(i => i.UnitCost).HasPrecision(18, 2);
+
             builder.HasOne(i => i.Order)
                 .WithMany(o => o.Items)
                 .HasForeignKey(i => i.OrderId)

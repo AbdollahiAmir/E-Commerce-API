@@ -22,6 +22,9 @@ public static class OptionsExtensions
             }
         });
 
+        services.Configure<DownloadStorageOptions>(
+            configuration.GetSection(DownloadStorageOptions.SectionName));
+
         services.AddOptions<JwtOptions>()
             .Bind(configuration.GetSection(JwtOptions.SectionName))
             .ValidateDataAnnotations()

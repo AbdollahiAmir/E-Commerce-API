@@ -1,6 +1,7 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using Shop_API.Data;
 using Shop_API.Exceptions;
+using Shop_API.Models.ProductModels;
 
 namespace Shop_API.Logics.Helpers
 {
@@ -33,6 +34,11 @@ namespace Shop_API.Logics.Helpers
                     v.SKU,
                     v.Price,
                     v.StockQuantity,
+                    v.CostPrice,
+                    v.Product.DownloadLimit,
+                    v.Product.DownloadExpiryDays,
+                    IsDownloadable = v.Product.Type == ProductType.Downloadable,
+                    HasFiles = v.Product.Files.Any(),
                     IsSellable = v.IsActive && v.Product.IsActive,
                     ImageMediaId = v.UseProductImages
                         ? v.Product.Images.Where(i => i.IsMain).Select(i => (Guid?)i.MediaId).FirstOrDefault()
@@ -52,8 +58,12 @@ namespace Shop_API.Logics.Helpers
                 r.Attributes.Count == 0 ? null : string.Join("، ", r.Attributes.Select(a => $"{a.Name}: {a.Value}")),
                 r.ImageMediaId,
                 r.Price,
-                r.StockQuantity,
-                r.IsSellable));
+                r.IsDownloadable ? 1 : r.StockQuantity,
+                r.IsSellable && (!r.IsDownloadable || r.HasFiles),
+                r.IsDownloadable,
+                r.CostPrice,
+                r.DownloadLimit,
+                r.DownloadExpiryDays));
         }
 
         public static int ToSkip(int page, int pageSize)

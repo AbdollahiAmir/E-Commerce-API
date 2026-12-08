@@ -8,6 +8,7 @@ using Shop_API.Logics.Helpers;
 using Shop_API.Logics.IServices.IShopServices;
 using Shop_API.Models.OrderModels;
 using Shop_API.Models.OrderModels.CartModels;
+using Shop_API.Models.ProductModels;
 using Shop_API.Models.ShippingModels;
 
 namespace Shop_API.Logics.Services.ShopServices
@@ -59,8 +60,22 @@ namespace Shop_API.Logics.Services.ShopServices
             await _context.SaveChangesAsync(cancellationToken);
         }
 
-        private async Task<Address> GetDeliverableAddressAsync(int userId, int addressId, CancellationToken cancellationToken)
+        private Task<List<int>> GetDownloadableIdsAsync(List<int> variantIds, CancellationToken cancellationToken)
         {
+            return _context.ProductVariants
+                .AsNoTracking()
+                .Where(v => variantIds.Contains(v.Id) && v.Product.Type == ProductType.Downloadable)
+                .Select(v => v.Id)
+                .ToListAsync(cancellationToken);
+        }
+
+        private async Task<Address> GetDeliverableAddressAsync(int userId, int? addressId, CancellationToken cancellationToken)
+        {
+            if (addressId == null)
+            {
+                throw new ArgumentException("برای ارسال کالا، انتخاب نشانی الزامی است.");
+            }
+
             var address = await _context.Addresses
                 .AsNoTracking()
                 .Include(a => a.City)
@@ -92,13 +107,17 @@ namespace Shop_API.Logics.Services.ShopServices
             return items;
         }
 
-        public async Task<CheckoutPreviewDto> PreviewAsync(int userId, int addressId, string? discountCode, CancellationToken cancellationToken = default)
+        public async Task<CheckoutPreviewDto> PreviewAsync(int userId, int? addressId, string? discountCode, CancellationToken cancellationToken = default)
         {
-            var address = await GetDeliverableAddressAsync(userId, addressId, cancellationToken);
-
             var cart = await GetCartAsync(userId, cancellationToken);
 
             var variants = await _context.LoadVariantSnapshotsAsync(cart.Select(c => c.ProductVariantId).ToList(), cancellationToken);
+
+            var isDigitalOnly = cart.All(c => variants.TryGetValue(c.ProductVariantId, out var v) && v.IsDownloadable);
+
+            var shippingCost = isDigitalOnly
+                ? 0m
+                : (await GetDeliverableAddressAsync(userId, addressId, cancellationToken)).City.ShippingCost;
 
             var itemsTotal = 0m;
 
@@ -125,8 +144,8 @@ namespace Shop_API.Logics.Services.ShopServices
                 ItemsTotal = itemsTotal,
                 DiscountCode = discount?.Code,
                 DiscountAmount = discountAmount,
-                ShippingCost = address.City.ShippingCost,
-                Total = itemsTotal - discountAmount + address.City.ShippingCost
+                ShippingCost = shippingCost,
+                Total = itemsTotal - discountAmount + shippingCost
             };
         }
 
@@ -149,11 +168,26 @@ namespace Shop_API.Logics.Services.ShopServices
                 throw new ConflictException("چند سفارش پرداخت‌نشده دارید. ابتدا آن‌ها را پرداخت یا لغو کنید.");
             }
 
-            var address = await GetDeliverableAddressAsync(userId, dto.AddressId, cancellationToken);
-
             var cart = await GetCartAsync(userId, cancellationToken);
 
-            foreach (var item in cart)
+            var downloadableIds = await GetDownloadableIdsAsync(cart.Select(c => c.ProductVariantId).ToList(), cancellationToken);
+
+            var isDigitalOnly = cart.All(c => downloadableIds.Contains(c.ProductVariantId));
+
+            var downloadableProductIds = await _context.ProductVariants
+                .Where(v => downloadableIds.Contains(v.Id))
+                .Select(v => v.ProductId)
+                .OrderBy(id => id)
+                .ToListAsync(cancellationToken);
+
+            foreach (var productId in downloadableProductIds)
+            {
+                await _context.LockProductAsync(productId, cancellationToken);
+            }
+
+            var address = isDigitalOnly ? null : await GetDeliverableAddressAsync(userId, dto.AddressId, cancellationToken);
+
+            foreach (var item in cart.Where(c => !downloadableIds.Contains(c.ProductVariantId)))
             {
                 var quantity = item.Quantity;
 
@@ -169,17 +203,30 @@ namespace Shop_API.Logics.Services.ShopServices
 
             var variants = await _context.LoadVariantSnapshotsAsync(cart.Select(c => c.ProductVariantId).ToList(), cancellationToken);
 
+            if (cart.Any(c => downloadableIds.Contains(c.ProductVariantId)
+                && (c.Quantity != 1 || !variants.TryGetValue(c.ProductVariantId, out var v) || !v.IsSellable)))
+            {
+                throw new ConflictException("بعضی از محصولات دانلودی سبد خرید در دسترس نیستند. سبد را بررسی کنید.");
+            }
+
+            var buyer = await _context.Users
+                .AsNoTracking()
+                .Where(u => u.Id == userId)
+                .Select(u => new { u.FullName, u.PhoneNumber })
+                .FirstAsync(cancellationToken);
+
             var order = new Order
             {
                 UserId = userId,
                 Status = OrderStatus.PendingPayment,
-                ReceiverName = address.ReceiverName,
-                ReceiverPhone = address.ReceiverPhone,
-                ProvinceName = address.City.Province.Name,
-                CityName = address.City.Name,
-                PostalCode = address.PostalCode,
-                AddressLine = address.Line,
-                ShippingCost = address.City.ShippingCost,
+                IsDigitalOnly = isDigitalOnly,
+                ReceiverName = address?.ReceiverName ?? (buyer.FullName.Length > 100 ? buyer.FullName[..100] : buyer.FullName),
+                ReceiverPhone = address?.ReceiverPhone ?? buyer.PhoneNumber ?? string.Empty,
+                ProvinceName = address?.City.Province.Name ?? string.Empty,
+                CityName = address?.City.Name ?? string.Empty,
+                PostalCode = address?.PostalCode ?? string.Empty,
+                AddressLine = address?.Line ?? string.Empty,
+                ShippingCost = address?.City.ShippingCost ?? 0m,
                 CreatedAt = now,
                 ExpiresAt = now.AddMinutes(paymentWindow)
             };
@@ -196,7 +243,11 @@ namespace Shop_API.Logics.Services.ShopServices
                     Sku = variant.Sku,
                     VariantTitle = variant.Title,
                     UnitPrice = variant.Price,
-                    Quantity = item.Quantity
+                    Quantity = item.Quantity,
+                    UnitCost = variant.CostPrice,
+                    IsDownloadable = variant.IsDownloadable,
+                    DownloadLimit = variant.IsDownloadable ? variant.DownloadLimit : null,
+                    DownloadExpiryDays = variant.IsDownloadable ? variant.DownloadExpiryDays : null
                 });
             }
 
@@ -354,6 +405,7 @@ namespace Shop_API.Logics.Services.ShopServices
                 Id = order.Id,
                 UserId = order.UserId,
                 Status = order.Status,
+                IsDigitalOnly = order.IsDigitalOnly,
                 ItemsTotal = order.ItemsTotal,
                 DiscountCode = order.DiscountCode,
                 DiscountAmount = order.DiscountAmount,
@@ -382,7 +434,8 @@ namespace Shop_API.Logics.Services.ShopServices
                     VariantTitle = i.VariantTitle,
                     UnitPrice = i.UnitPrice,
                     DiscountAmount = i.DiscountAmount,
-                    Quantity = i.Quantity
+                    Quantity = i.Quantity,
+                    IsDownloadable = i.IsDownloadable
                 }).ToList(),
                 Payments = order.Payments.OrderBy(p => p.Id).Select(p => new PaymentDto
                 {
@@ -475,8 +528,13 @@ namespace Shop_API.Logics.Services.ShopServices
             return await GetByIdAsync(userId, id, cancellationToken);
         }
 
-        private static bool IsAllowedByAdmin(OrderStatus from, OrderStatus to)
+        private static bool IsAllowedByAdmin(OrderStatus from, OrderStatus to, bool isDigitalOnly)
         {
+            if (isDigitalOnly && from == OrderStatus.Delivered && to == OrderStatus.Cancelled)
+            {
+                return true;
+            }
+
             return (from, to) switch
             {
                 (OrderStatus.PendingPayment, OrderStatus.Cancelled) => true,
@@ -497,7 +555,7 @@ namespace Shop_API.Logics.Services.ShopServices
 
                 RowVersionGuard.EnsureCurrent(order.RowVersion, dto.RowVersion);
 
-                if (!IsAllowedByAdmin(order.Status, status))
+                if (!IsAllowedByAdmin(order.Status, status, order.IsDigitalOnly))
                 {
                     throw new ConflictException($"تغییر وضعیت از {order.Status} به {status} مجاز نیست.");
                 }
