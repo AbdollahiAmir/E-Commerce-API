@@ -870,6 +870,36 @@ namespace Shop_API.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Shop_API.Models.OrderModels.DownloadRecord", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("Count")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("LastDownloadedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("OrderItemId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ProductFileId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProductFileId");
+
+                    b.HasIndex("OrderItemId", "ProductFileId")
+                        .IsUnique();
+
+                    b.ToTable("DownloadRecords", (string)null);
+                });
+
             modelBuilder.Entity("Shop_API.Models.OrderModels.Order", b =>
                 {
                     b.Property<int>("Id")
@@ -907,6 +937,9 @@ namespace Shop_API.Migrations
 
                     b.Property<DateTime>("ExpiresAt")
                         .HasColumnType("datetime2");
+
+                    b.Property<bool>("IsDigitalOnly")
+                        .HasColumnType("bit");
 
                     b.Property<decimal>("ItemsTotal")
                         .HasPrecision(18, 2)
@@ -967,6 +1000,8 @@ namespace Shop_API.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("PaidAt");
+
                     b.HasIndex("UserId");
 
                     b.HasIndex("DiscountId", "UserId");
@@ -987,6 +1022,15 @@ namespace Shop_API.Migrations
                     b.Property<decimal>("DiscountAmount")
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
+
+                    b.Property<int?>("DownloadExpiryDays")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("DownloadLimit")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("IsDownloadable")
+                        .HasColumnType("bit");
 
                     b.Property<int>("OrderId")
                         .HasColumnType("int");
@@ -1009,6 +1053,10 @@ namespace Shop_API.Migrations
                         .IsRequired()
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
+
+                    b.Property<decimal?>("UnitCost")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
 
                     b.Property<decimal>("UnitPrice")
                         .HasPrecision(18, 2)
@@ -1427,6 +1475,12 @@ namespace Shop_API.Migrations
                         .HasMaxLength(2000)
                         .HasColumnType("nvarchar(2000)");
 
+                    b.Property<int?>("DownloadExpiryDays")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("DownloadLimit")
+                        .HasColumnType("int");
+
                     b.Property<bool>("IsActive")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("bit")
@@ -1460,6 +1514,9 @@ namespace Shop_API.Migrations
                         .IsRequired()
                         .HasMaxLength(250)
                         .HasColumnType("nvarchar(250)");
+
+                    b.Property<int>("Type")
+                        .HasColumnType("int");
 
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("datetime2");
@@ -1520,6 +1577,50 @@ namespace Shop_API.Migrations
                         .IsUnique();
 
                     b.ToTable("ProductAttributes", (string)null);
+                });
+
+            modelBuilder.Entity("Shop_API.Models.ProductModels.ProductFile", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("ExternalUrl")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<string>("FileName")
+                        .HasMaxLength(255)
+                        .HasColumnType("nvarchar(255)");
+
+                    b.Property<int>("ProductId")
+                        .HasColumnType("int");
+
+                    b.Property<long?>("Size")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("StorageKey")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProductId");
+
+                    b.ToTable("ProductFiles", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_ProductFiles_Source", "([StorageKey] IS NOT NULL AND [ExternalUrl] IS NULL) OR ([StorageKey] IS NULL AND [ExternalUrl] IS NOT NULL)");
+                        });
                 });
 
             modelBuilder.Entity("Shop_API.Models.ProductModels.ProductImage", b =>
@@ -1588,6 +1689,10 @@ namespace Shop_API.Migrations
                         .IsRequired()
                         .HasMaxLength(32)
                         .HasColumnType("varbinary(32)");
+
+                    b.Property<decimal?>("CostPrice")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
@@ -2195,6 +2300,25 @@ namespace Shop_API.Migrations
                     b.Navigation("ProductVariant");
                 });
 
+            modelBuilder.Entity("Shop_API.Models.OrderModels.DownloadRecord", b =>
+                {
+                    b.HasOne("Shop_API.Models.OrderModels.OrderItem", "OrderItem")
+                        .WithMany()
+                        .HasForeignKey("OrderItemId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Shop_API.Models.ProductModels.ProductFile", "ProductFile")
+                        .WithMany()
+                        .HasForeignKey("ProductFileId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("OrderItem");
+
+                    b.Navigation("ProductFile");
+                });
+
             modelBuilder.Entity("Shop_API.Models.OrderModels.Order", b =>
                 {
                     b.HasOne("Shop_API.Models.DiscountModels.Discount", null)
@@ -2342,6 +2466,17 @@ namespace Shop_API.Migrations
                         .OnDelete(DeleteBehavior.Restrict);
 
                     b.Navigation("Brand");
+                });
+
+            modelBuilder.Entity("Shop_API.Models.ProductModels.ProductFile", b =>
+                {
+                    b.HasOne("Shop_API.Models.ProductModels.Product", "Product")
+                        .WithMany("Files")
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Product");
                 });
 
             modelBuilder.Entity("Shop_API.Models.ProductModels.ProductImage", b =>
@@ -2552,6 +2687,8 @@ namespace Shop_API.Migrations
 
             modelBuilder.Entity("Shop_API.Models.ProductModels.Product", b =>
                 {
+                    b.Navigation("Files");
+
                     b.Navigation("Images");
 
                     b.Navigation("Variants");
