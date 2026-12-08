@@ -1761,6 +1761,70 @@ namespace Shop_API.Migrations
                     b.ToTable("AppSettings", (string)null);
                 });
 
+            modelBuilder.Entity("Shop_API.Models.SettingModels.SiteAppearance", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("int");
+
+                    b.Property<string>("DarkColors")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("EnamadAuthCode")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<bool>("EnamadEnabled")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("EnamadId")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("EnamadVerificationCode")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<Guid?>("FaviconMediaId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("LightColors")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("LogoAlt")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<Guid?>("LogoMediaId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("UpdatedByUserId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("FaviconMediaId");
+
+                    b.HasIndex("LogoMediaId");
+
+                    b.HasIndex("UpdatedByUserId");
+
+                    b.ToTable("SiteAppearance", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_SiteAppearance_Singleton", "[Id] = 1");
+                        });
+                });
+
             modelBuilder.Entity("Shop_API.Models.ShippingModels.Address", b =>
                 {
                     b.Property<int>("Id")
@@ -2356,6 +2420,28 @@ namespace Shop_API.Migrations
                         .OnDelete(DeleteBehavior.Restrict);
                 });
 
+            modelBuilder.Entity("Shop_API.Models.SettingModels.SiteAppearance", b =>
+                {
+                    b.HasOne("Shop_API.Models.MediaModels.Media", "FaviconMedia")
+                        .WithMany("SiteFavicons")
+                        .HasForeignKey("FaviconMediaId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Shop_API.Models.MediaModels.Media", "LogoMedia")
+                        .WithMany("SiteLogos")
+                        .HasForeignKey("LogoMediaId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Shop_API.Models.AuthModels.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("UpdatedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("FaviconMedia");
+
+                    b.Navigation("LogoMedia");
+                });
+
             modelBuilder.Entity("Shop_API.Models.ShippingModels.Address", b =>
                 {
                     b.HasOne("Shop_API.Models.ShippingModels.City", "City")
@@ -2432,6 +2518,10 @@ namespace Shop_API.Migrations
                     b.Navigation("ProductImages");
 
                     b.Navigation("ProductVariantImages");
+
+                    b.Navigation("SiteFavicons");
+
+                    b.Navigation("SiteLogos");
                 });
 
             modelBuilder.Entity("Shop_API.Models.OrderModels.Order", b =>

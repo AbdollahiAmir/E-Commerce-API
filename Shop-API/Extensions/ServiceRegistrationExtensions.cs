@@ -63,6 +63,7 @@ public static class ServiceRegistrationExtensions
         services.AddScoped<IOrderService, OrderService>();
         services.AddScoped<IPaymentService, PaymentService>();
         services.AddScoped<ISettingService, SettingService>();
+        services.AddScoped<ISiteAppearanceService, SiteAppearanceService>();
         services.AddScoped<IReturnService, ReturnService>();
         services.AddScoped<IDiscountService, DiscountService>();
 
