@@ -22,7 +22,7 @@ namespace Shop_API.Logics.Services.ShopServices
         }
 
         private IQueryable<Product> VisibleProducts()
-            => _context.Products.AsNoTracking().Where(p => p.IsActive && p.Variants.Any(v => v.IsActive));
+            => _context.Products.AsNoTracking().Where(p => p.IsActive && p.Variants.Any(v => v.IsActive) && (p.Type != ProductType.Downloadable || p.Files.Any()));
 
         private async Task<(CategoryTree Tree, HashSet<int> Visible)> LoadVisibleCategoriesAsync(CancellationToken cancellationToken)
         {
@@ -284,7 +284,7 @@ namespace Shop_API.Logics.Services.ShopServices
                     Description = b.Description,
                     LogoMediaId = b.LogoMediaId,
                     LogoAlt = b.LogoAlt,
-                    ProductCount = b.Products.Count(p => p.IsActive && p.Variants.Any(v => v.IsActive)),
+                    ProductCount = b.Products.Count(p => p.IsActive && p.Variants.Any(v => v.IsActive) && (p.Type != ProductType.Downloadable || p.Files.Any())),
                     MetaTitle = b.MetaTitle,
                     MetaDescription = b.MetaDescription,
                     CanonicalUrl = b.CanonicalUrl,
@@ -319,7 +319,7 @@ namespace Shop_API.Logics.Services.ShopServices
                     ImageMediaId = c.ImageMediaId,
                     ImageAlt = c.ImageAlt,
                     ParentId = c.ParentCategoryId,
-                    ProductCount = c.Products.Count(p => p.IsActive && p.Variants.Any(v => v.IsActive)),
+                    ProductCount = c.Products.Count(p => p.IsActive && p.Variants.Any(v => v.IsActive) && (p.Type != ProductType.Downloadable || p.Files.Any())),
                     MetaTitle = c.MetaTitle,
                     MetaDescription = c.MetaDescription,
                     CanonicalUrl = c.CanonicalUrl,

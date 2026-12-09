@@ -34,6 +34,25 @@ namespace Shop_API.Controllers.ProductControllers
         public async Task<ActionResult<ProductFileDto>> AddLink(int productId, [FromBody] AddProductLinkDto request, CancellationToken cancellationToken)
             => Ok(await _service.AddLinkAsync(productId, request, cancellationToken));
 
+        [HttpGet("~/api/products/files/settings")]
+        [HasPermission(Permissions.Products.Edit)]
+        public ActionResult<ProductFileSettingsDto> GetSettings()
+            => Ok(_service.GetSettings());
+
+        [HttpPatch("{fileId:int}")]
+        [HasPermission(Permissions.Products.Edit)]
+        public async Task<ActionResult<ProductFileDto>> Update(int productId, int fileId, [FromBody] UpdateProductFileDto request, CancellationToken cancellationToken)
+            => Ok(await _service.UpdateAsync(productId, fileId, request, cancellationToken));
+
+        [HttpGet("{fileId:int}/download")]
+        [HasPermission(Permissions.Products.Edit)]
+        public async Task<IActionResult> Download(int productId, int fileId, CancellationToken cancellationToken)
+        {
+            var (stream, fileName) = await _service.OpenAsync(productId, fileId, cancellationToken);
+
+            return File(stream, "application/octet-stream", fileName, enableRangeProcessing: true);
+        }
+
         [HttpDelete("{fileId:int}")]
         [HasPermission(Permissions.Products.Edit)]
         public async Task<IActionResult> Delete(int productId, int fileId, CancellationToken cancellationToken)

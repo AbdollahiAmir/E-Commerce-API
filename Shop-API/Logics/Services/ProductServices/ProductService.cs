@@ -169,14 +169,19 @@ namespace Shop_API.Logics.Services.ProductServices
                 throw new ArgumentException("نام محصول الزامی است.");
             }
 
-            if (dto.IsActive)
-            {
-                throw new ArgumentException("محصول جدید هنوز نوع فعالی ندارد. ابتدا آن را غیرفعال بسازید و پس از افزودن نوع فعال، فعالش کنید.");
-            }
-
             if (!Enum.IsDefined(dto.Type))
             {
                 throw new ArgumentException("نوع محصول معتبر نیست.");
+            }
+
+            if (dto.IsActive)
+            {
+                if (dto.Type == ProductType.Variable)
+                {
+                    throw new ArgumentException("محصول متغیر هنوز تنوعی ندارد. ابتدا آن را غیرفعال بسازید و پس از افزودن تنوع، فعالش کنید.");
+                }
+
+                await _currentUser.EnsureCanActivateAsync(cancellationToken);
             }
 
             var defaultVariant = dto.Type == ProductType.Variable ? null : await BuildDefaultVariantAsync(dto, cancellationToken);
@@ -187,6 +192,11 @@ namespace Shop_API.Logics.Services.ProductServices
 
             if (dto.BrandId.HasValue)
             {
+                if (dto.Type == ProductType.Downloadable)
+                {
+                    throw new ArgumentException("محصول دانلودی برند ندارد.");
+                }
+
                 await EnsureBrandAssignableAsync(dto.BrandId.Value, cancellationToken);
             }
 
@@ -395,6 +405,11 @@ namespace Shop_API.Logics.Services.ProductServices
 
             if (dto.BrandId.HasValue && dto.BrandId != product.BrandId)
             {
+                if (product.Type == ProductType.Downloadable)
+                {
+                    throw new ArgumentException("محصول دانلودی برند ندارد.");
+                }
+
                 await EnsureBrandAssignableAsync(dto.BrandId.Value, cancellationToken);
 
                 product.BrandId = dto.BrandId;
@@ -455,11 +470,6 @@ namespace Shop_API.Logics.Services.ProductServices
                 if (dto.IsActive.Value && !await _context.ProductVariants.AnyAsync(v => v.ProductId == id && v.IsActive, cancellationToken))
                 {
                     throw new ConflictException("محصول بدون نوع فعال قابل فعال‌سازی نیست.");
-                }
-
-                if (dto.IsActive.Value && product.Type == ProductType.Downloadable && !await _context.ProductFiles.AnyAsync(f => f.ProductId == id, cancellationToken))
-                {
-                    throw new ConflictException("محصول دانلودی بدون فایل قابل فعال‌سازی نیست.");
                 }
 
                 product.IsActive = dto.IsActive.Value;

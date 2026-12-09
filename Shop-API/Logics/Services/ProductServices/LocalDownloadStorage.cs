@@ -42,7 +42,7 @@ namespace Shop_API.Logics.Services.ProductServices
                 throw new ArgumentException($"حجم فایل نباید بیشتر از {_options.MaxUploadBytes / (1024 * 1024)} مگابایت باشد.");
             }
 
-            var allowed = _options.AllowedExtensions.Length > 0 ? _options.AllowedExtensions : DefaultExtensions;
+            var allowed = AllowedExtensions;
 
             var extension = Path.GetExtension(file.FileName).ToLowerInvariant();
 
@@ -80,6 +80,23 @@ namespace Shop_API.Logics.Services.ProductServices
             return File.Exists(path)
                 ? new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 64 * 1024, FileOptions.Asynchronous)
                 : null;
+        }
+
+        public long MaxUploadBytes => _options.MaxUploadBytes;
+
+        public IReadOnlyList<string> AllowedExtensions => _options.AllowedExtensions.Length > 0 ? _options.AllowedExtensions : DefaultExtensions;
+
+        public IReadOnlyList<StoredFile> List()
+        {
+            if (!Directory.Exists(_directory))
+            {
+                return [];
+            }
+
+            return new DirectoryInfo(_directory)
+                .EnumerateFiles()
+                .Select(f => new StoredFile(f.Name, f.LastWriteTimeUtc))
+                .ToList();
         }
 
         public void Delete(string storageKey)

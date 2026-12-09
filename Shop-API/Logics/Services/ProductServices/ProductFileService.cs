@@ -116,20 +116,126 @@ namespace Shop_API.Logics.Services.ProductServices
             }
         }
 
-        public Task<ProductFileDto> AddLinkAsync(int productId, AddProductLinkDto dto, CancellationToken cancellationToken = default)
+        private static string ParseUrl(string value)
         {
-            if (!Uri.TryCreate(dto.Url.Trim(), UriKind.Absolute, out var uri) || (uri.Scheme != Uri.UriSchemeHttps && uri.Scheme != Uri.UriSchemeHttp))
+            if (!Uri.TryCreate(value.Trim(), UriKind.Absolute, out var uri) || (uri.Scheme != Uri.UriSchemeHttps && uri.Scheme != Uri.UriSchemeHttp))
             {
                 throw new ArgumentException("نشانی فایل باید یک آدرس کامل http یا https باشد.");
             }
 
+            return uri.AbsoluteUri;
+        }
+
+        public Task<ProductFileDto> AddLinkAsync(int productId, AddProductLinkDto dto, CancellationToken cancellationToken = default)
+        {
             return AddAsync(new ProductFile
             {
                 ProductId = productId,
                 Title = dto.Title.Trim(),
-                ExternalUrl = uri.AbsoluteUri,
+                ExternalUrl = ParseUrl(dto.Url),
                 CreatedAt = DateTime.UtcNow
             }, cancellationToken);
+        }
+
+        public async Task<ProductFileDto> UpdateAsync(int productId, int fileId, UpdateProductFileDto dto, CancellationToken cancellationToken = default)
+        {
+            var title = dto.Title?.Trim();
+
+            if (title != null && title.Length == 0)
+            {
+                throw new ArgumentException("عنوان فایل نمی‌تواند خالی باشد.");
+            }
+
+            await using var transaction = await _context.Database.BeginTransactionAsync(cancellationToken);
+
+            await _context.LockProductAsync(productId, cancellationToken);
+
+            var file = await _context.ProductFiles.FirstOrDefaultAsync(f => f.Id == fileId && f.ProductId == productId, cancellationToken)
+                ?? throw new NotFoundException("فایل مورد نظر یافت نشد.");
+
+            if (title != null)
+            {
+                file.Title = title;
+            }
+
+            if (dto.Url != null)
+            {
+                if (file.ExternalUrl == null)
+                {
+                    throw new ConflictException("نشانی فقط برای فایل‌های لینکی قابل تغییر است.");
+                }
+
+                file.ExternalUrl = ParseUrl(dto.Url);
+            }
+
+            await _context.SaveChangesAsync(cancellationToken);
+
+            await transaction.CommitAsync(cancellationToken);
+
+            return ToDto(file);
+        }
+
+        public async Task<(Stream Stream, string FileName)> OpenAsync(int productId, int fileId, CancellationToken cancellationToken = default)
+        {
+            var file = await _context.ProductFiles
+                .AsNoTracking()
+                .FirstOrDefaultAsync(f => f.Id == fileId && f.ProductId == productId, cancellationToken)
+                ?? throw new NotFoundException("فایل مورد نظر یافت نشد.");
+
+            if (file.StorageKey == null)
+            {
+                throw new ConflictException("این فایل لینک خارجی است و روی سرور ذخیره نشده است.");
+            }
+
+            var stream = _storage.OpenRead(file.StorageKey)
+                ?? throw new NotFoundException("فایل روی سرور یافت نشد.");
+
+            return (stream, file.FileName ?? file.StorageKey);
+        }
+
+        public ProductFileSettingsDto GetSettings()
+        {
+            return new ProductFileSettingsDto
+            {
+                MaxUploadBytes = _storage.MaxUploadBytes,
+                MaxFilesPerProduct = MaxFilesPerProduct,
+                AllowedExtensions = _storage.AllowedExtensions
+            };
+        }
+
+        public async Task<int> CleanupOrphansAsync(TimeSpan minAge, CancellationToken cancellationToken = default)
+        {
+            var stored = _storage.List();
+
+            if (stored.Count == 0)
+            {
+                return 0;
+            }
+
+            var referenced = (await _context.ProductFiles
+                .AsNoTracking()
+                .Where(f => f.StorageKey != null)
+                .Select(f => f.StorageKey!)
+                .ToListAsync(cancellationToken))
+                .ToHashSet();
+
+            var threshold = DateTime.UtcNow - minAge;
+
+            var removed = 0;
+
+            foreach (var item in stored.Where(s => s.LastWriteUtc < threshold && !referenced.Contains(s.Key)))
+            {
+                if (await _context.ProductFiles.AnyAsync(f => f.StorageKey == item.Key, cancellationToken))
+                {
+                    continue;
+                }
+
+                _storage.Delete(item.Key);
+
+                removed++;
+            }
+
+            return removed;
         }
 
         public async Task DeleteAsync(int productId, int fileId, CancellationToken cancellationToken = default)
@@ -154,14 +260,6 @@ namespace Shop_API.Logics.Services.ProductServices
             _context.ProductFiles.Remove(file);
 
             await _context.SaveChangesAsync(cancellationToken);
-
-            var now = DateTime.UtcNow;
-
-            await _context.Products
-                .Where(p => p.Id == productId && p.IsActive && !p.Files.Any())
-                .ExecuteUpdateAsync(setters => setters
-                    .SetProperty(p => p.IsActive, false)
-                    .SetProperty(p => p.UpdatedAt, (DateTime?)now), cancellationToken);
 
             await transaction.CommitAsync(cancellationToken);
 
