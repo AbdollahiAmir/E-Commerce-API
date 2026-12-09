@@ -8,10 +8,7 @@ namespace Shop_API.Data.Configuration.AuthConfigurations
     {
         public void Configure(EntityTypeBuilder<ApplicationRole> builder)
         {
-            builder.ToTable("Roles", table =>
-            {
-                table.HasCheckConstraint("CK_Roles_Level", "[Level] >= 0");
-            });
+            builder.ToTable("Roles");
 
             builder.Property(r => r.DisplayName)
                 .IsRequired()
@@ -19,9 +16,6 @@ namespace Shop_API.Data.Configuration.AuthConfigurations
 
             builder.Property(r => r.Description)
                 .HasMaxLength(300);
-
-            builder.Property(r => r.Level)
-                .IsRequired();
 
             builder.Property(r => r.IsSystem)
                 .IsRequired()

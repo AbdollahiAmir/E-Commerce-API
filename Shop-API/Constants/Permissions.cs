@@ -59,7 +59,7 @@
 
         public static class Reports
         {
-            public const string View = "reports.view";
+            public const string Profit = "reports.profit";
         }
 
         public static class Settings
@@ -121,6 +121,16 @@
             return false;
         }
 
+        public static bool Covers(ICollection<string> held, IEnumerable<string> required)
+        {
+            return required.All(key => IsSatisfied(held, key));
+        }
+
+        public static bool IsStrictlyAbove(ICollection<string> actor, ICollection<string> target)
+        {
+            return Covers(actor, target) && !Covers(target, actor);
+        }
+
         public static readonly IReadOnlyList<PermissionInfo> All =
         [
             new(Media.Manage, "مدیریت کامل مدیاسنتر (مشاهده، آپلود و حذف)", "رسانه"),
@@ -150,7 +160,7 @@
             new(Discounts.View, "مشاهده‌ی کدهای تخفیف", "کد تخفیف"),
             new(Discounts.Manage, "مدیریت کدهای تخفیف (شامل مشاهده)", "کد تخفیف"),
 
-            new(Reports.View, "مشاهده‌ی گزارش‌های فروش، سود و انبار", "گزارش‌ها"),
+            new(Reports.Profit, "مشاهده‌ی سود، قیمت تمام‌شده و ارزش انبار در گزارش‌ها", "گزارش‌ها"),
 
             new(Settings.Manage, "مدیریت تنظیمات سایت", "تنظیمات", true),
 

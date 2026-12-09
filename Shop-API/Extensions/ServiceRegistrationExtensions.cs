@@ -1,9 +1,11 @@
-﻿using Shop_API.Logics.IServices.IAuthServices;
+﻿using Shop_API.Logics.IServices.IAnalyticsServices;
+using Shop_API.Logics.IServices.IAuthServices;
 using Shop_API.Logics.IServices.IBlogServices;
 using Shop_API.Logics.IServices.IMediaServices;
 using Shop_API.Logics.IServices.IProductServices;
 using Shop_API.Logics.IServices.ISeoServices;
 using Shop_API.Logics.IServices.IShopServices;
+using Shop_API.Logics.Services.AnalyticsServices;
 using Shop_API.Logics.Services.AuthServices;
 using Shop_API.Logics.Services.BlogServices;
 using Shop_API.Logics.Services.MediaServices;
@@ -69,6 +71,7 @@ public static class ServiceRegistrationExtensions
         services.AddScoped<IProductFileService, ProductFileService>();
         services.AddScoped<IDownloadService, DownloadService>();
         services.AddScoped<IReportService, ReportService>();
+        services.AddScoped<IPageViewService, PageViewService>();
         services.AddScoped<IStoreService, StoreService>();
         services.AddScoped<IReturnService, ReturnService>();
         services.AddScoped<IDiscountService, DiscountService>();

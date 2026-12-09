@@ -80,17 +80,17 @@ namespace Shop_API.Logics.Services.AuthServices
                 return null;
             }
 
-            var level = await (from ur in context.UserRoles
-                               join r in context.Roles on ur.RoleId equals r.Id
-                               where ur.UserId == userId
-                               select (int?)r.Level).MaxAsync() ?? 0;
+            var isAdmin = await (from ur in context.UserRoles
+                                 join r in context.Roles on ur.RoleId equals r.Id
+                                 where ur.UserId == userId && r.Name == RoleNames.Admin
+                                 select ur.RoleId).AnyAsync();
 
             var permissions = await (from ur in context.UserRoles
                                      join c in context.RoleClaims on ur.RoleId equals c.RoleId
                                      where ur.UserId == userId && c.ClaimType == Permissions.ClaimType
                                      select c.ClaimValue!).Distinct().ToListAsync();
 
-            return new UserAccess(isActive.Value, level, permissions.ToHashSet());
+            return new UserAccess(isActive.Value, isAdmin, permissions.ToHashSet());
         }
     }
 }

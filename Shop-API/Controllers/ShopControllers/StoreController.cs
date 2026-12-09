@@ -4,7 +4,9 @@ using Microsoft.AspNetCore.RateLimiting;
 using Shop_API.Constants;
 using Shop_API.DTOs.MediaDTOs;
 using Shop_API.DTOs.StoreDTOs;
+using Shop_API.Logics.IServices.IAnalyticsServices;
 using Shop_API.Logics.IServices.IShopServices;
+using Shop_API.Models.AnalyticsModels;
 
 namespace Shop_API.Controllers.ShopControllers
 {
@@ -15,8 +17,36 @@ namespace Shop_API.Controllers.ShopControllers
     public class StoreController : ControllerBase
     {
         private readonly IStoreService _service;
+        private readonly IPageViewService _pageViews;
 
-        public StoreController(IStoreService service) => _service = service;
+        public StoreController(IStoreService service, IPageViewService pageViews)
+        {
+            _service = service;
+            _pageViews = pageViews;
+        }
+
+        private async Task<IActionResult> TrackAsync(PageType type, string slug, CancellationToken cancellationToken)
+        {
+            var viewer = User.FindFirst("sub")?.Value is { } sub
+                ? $"u{sub}"
+                : $"ip{HttpContext.Connection.RemoteIpAddress}";
+
+            await _pageViews.TrackAsync(type, slug, viewer, Request.Headers.UserAgent.ToString(), cancellationToken);
+
+            return NoContent();
+        }
+
+        [HttpPost("products/{slug}/view")]
+        public Task<IActionResult> TrackProduct(string slug, CancellationToken cancellationToken)
+            => TrackAsync(PageType.Product, slug, cancellationToken);
+
+        [HttpPost("categories/{slug}/view")]
+        public Task<IActionResult> TrackCategory(string slug, CancellationToken cancellationToken)
+            => TrackAsync(PageType.Category, slug, cancellationToken);
+
+        [HttpPost("brands/{slug}/view")]
+        public Task<IActionResult> TrackBrand(string slug, CancellationToken cancellationToken)
+            => TrackAsync(PageType.Brand, slug, cancellationToken);
 
         [HttpGet("products")]
         [ResponseCache(Duration = 60, Location = ResponseCacheLocation.Any)]

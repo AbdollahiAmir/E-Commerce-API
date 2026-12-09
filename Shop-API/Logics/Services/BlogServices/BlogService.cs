@@ -7,9 +7,11 @@ using Shop_API.DTOs.BlogDTOs;
 using Shop_API.DTOs.MediaDTOs;
 using Shop_API.Exceptions;
 using Shop_API.Logics.Helpers;
+using Shop_API.Logics.IServices.IAnalyticsServices;
 using Shop_API.Logics.IServices.IAuthServices;
 using Shop_API.Logics.IServices.IBlogServices;
 using Shop_API.Logics.IServices.IMediaServices;
+using Shop_API.Models.AnalyticsModels;
 using Shop_API.Models.BlogModels;
 using System.Linq.Expressions;
 using System.Text.RegularExpressions;
@@ -36,9 +38,11 @@ namespace Shop_API.Logics.Services.BlogServices
         private readonly IMediaService _mediaService;
         private readonly IUserAccessService _access;
         private readonly IMemoryCache _cache;
+        private readonly IPageViewService _pageViews;
 
-        public BlogService(AppDbContext context, IMediaService mediaService, IUserAccessService access, IMemoryCache cache)
+        public BlogService(AppDbContext context, IMediaService mediaService, IUserAccessService access, IMemoryCache cache, IPageViewService pageViews)
         {
+            _pageViews = pageViews;
             _context = context;
             _mediaService = mediaService;
             _access = access;
@@ -996,6 +1000,8 @@ namespace Shop_API.Logics.Services.BlogServices
             await _context.BlogPosts
                 .Where(p => p.Id == postId)
                 .ExecuteUpdateAsync(setters => setters.SetProperty(p => p.ViewCount, p => p.ViewCount + 1), cancellationToken);
+
+            await _pageViews.CountAsync(PageType.Blog, postId, cancellationToken);
         }
     }
 }

@@ -12,8 +12,6 @@
 
         public bool IsActive { get; set; }
 
-        public int Level { get; set; }
-
         public bool CanManage { get; set; }
 
         public List<UserRoleDto> Roles { get; set; } = new();

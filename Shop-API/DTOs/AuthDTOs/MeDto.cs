@@ -10,7 +10,7 @@
 
         public List<string> Roles { get; set; } = new();
 
-        public int Level { get; set; }
+        public bool IsAdmin { get; set; }
 
         public List<string> Permissions { get; set; } = new();
 

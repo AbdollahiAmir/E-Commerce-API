@@ -16,7 +16,7 @@ namespace Shop_API.Logics.Services.AuthServices
         private const string InvalidAccessMessage = "دسترسی شما معتبر نیست.";
         private const string DuplicateNameMessage = "نقشی با این نام قبلاً ثبت شده است.";
         private const string SystemRoleMessage = "نقش‌های سیستمی قابل ویرایش و حذف نیستند.";
-        private const string HigherRoleMessage = "شما اجازه‌ی تغییر نقشی با سطح برابر یا بالاتر از سطح خود را ندارید.";
+        private const string HigherRoleMessage = "شما اجازه‌ی تغییر نقشی را ندارید که مجوزهای آن برابر یا فراتر از مجوزهای شماست.";
 
         private static readonly Dictionary<string, string> PermissionNames = Permissions.All.ToDictionary(p => p.Key, p => p.DisplayName);
 
@@ -97,37 +97,43 @@ namespace Shop_API.Logics.Services.AuthServices
                     throw new ForbiddenException($"شما مجوز «{PermissionNames[key]}» را ندارید و نمی‌توانید آن را به نقش اضافه یا از آن حذف کنید.");
                 }
 
-                if (AdminOnlyKeys.Contains(key) && actor.Level < RoleNames.AdminLevel)
+                if (AdminOnlyKeys.Contains(key) && !actor.IsAdmin)
                 {
                     throw new ForbiddenException($"فقط ادمین کل می‌تواند مجوز «{PermissionNames[key]}» را اعطا یا سلب کند.");
                 }
             }
         }
 
-        private static void EnsureLevelAllowed(UserAccess actor, int level)
+        private static void EnsureBelow(UserAccess actor, ICollection<string> permissions)
         {
-            if (level < 1)
+            if (!Permissions.IsStrictlyAbove(actor.Permissions, permissions))
             {
-                throw new ArgumentException("سطح نقش باید حداقل ۱ باشد.");
-            }
-
-            if (level >= actor.Level)
-            {
-                throw new ForbiddenException($"سطح نقش باید کمتر از سطح شما ({actor.Level}) باشد.");
+                throw new ForbiddenException("مجوزهای نقش باید دقیقاً زیرمجموعه‌ی مجوزهای شما باشد و دست‌کم یک مجوز کمتر از شما داشته باشد.");
             }
         }
 
-        private static void EnsureManageable(UserAccess actor, ApplicationRole role)
+        private static void EnsureManageable(UserAccess actor, ApplicationRole role, ICollection<string> rolePermissions)
         {
             if (role.IsSystem)
             {
                 throw new ForbiddenException(SystemRoleMessage);
             }
 
-            if (role.Level >= actor.Level)
+            if (!Permissions.IsStrictlyAbove(actor.Permissions, rolePermissions))
             {
                 throw new ForbiddenException(HigherRoleMessage);
             }
+        }
+
+        private async Task<HashSet<string>> LoadRolePermissionsAsync(int roleId, CancellationToken cancellationToken)
+        {
+            var keys = await _context.RoleClaims
+                .AsNoTracking()
+                .Where(c => c.RoleId == roleId && c.ClaimType == Permissions.ClaimType)
+                .Select(c => c.ClaimValue!)
+                .ToListAsync(cancellationToken);
+
+            return keys.ToHashSet(StringComparer.Ordinal);
         }
 
         private async Task EnsureNotOwnRoleAsync(int actorId, int roleId, CancellationToken cancellationToken)
@@ -182,7 +188,6 @@ namespace Shop_API.Logics.Services.AuthServices
                     Name = r.Name!,
                     DisplayName = r.DisplayName,
                     Description = r.Description,
-                    Level = r.Level,
                     IsSystem = r.IsSystem,
                     CreatedAt = r.CreatedAt,
                     UserCount = _context.UserRoles.Count(ur => ur.RoleId == r.Id),
@@ -196,7 +201,7 @@ namespace Shop_API.Logics.Services.AuthServices
 
             if (role != null)
             {
-                role.CanManage = !role.IsSystem && role.Level < actor.Level
+                role.CanManage = !role.IsSystem && Permissions.IsStrictlyAbove(actor.Permissions, role.Permissions.ToHashSet(StringComparer.Ordinal))
                     && !await _context.UserRoles.AnyAsync(ur => ur.UserId == actorId && ur.RoleId == id, cancellationToken);
             }
 
@@ -213,7 +218,7 @@ namespace Shop_API.Logics.Services.AuthServices
                 DisplayName = p.DisplayName,
                 Group = p.Group,
                 AdminOnly = p.AdminOnly,
-                CanGrant = actor.Permissions.Contains(p.Key) && (!p.AdminOnly || actor.Level >= RoleNames.AdminLevel)
+                CanGrant = actor.Permissions.Contains(p.Key) && (!p.AdminOnly || actor.IsAdmin)
             }).ToList();
         }
 
@@ -221,18 +226,17 @@ namespace Shop_API.Logics.Services.AuthServices
         {
             var actor = await GetActorAsync(actorId, cancellationToken);
 
-            EnsureLevelAllowed(actor, dto.Level);
-
             var permissions = NormalizePermissions(dto.Permissions);
 
             EnsureActorHolds(actor, permissions);
+
+            EnsureBelow(actor, permissions);
 
             var role = new ApplicationRole
             {
                 Name = dto.Name.Trim(),
                 DisplayName = NormalizeDisplayName(dto.DisplayName),
                 Description = NormalizeDescription(dto.Description),
-                Level = dto.Level,
                 IsSystem = false,
                 ConcurrencyStamp = Guid.NewGuid().ToString()
             };
@@ -283,15 +287,14 @@ namespace Shop_API.Logics.Services.AuthServices
 
             var roles = await _context.Roles
                 .AsNoTracking()
-                .OrderByDescending(r => r.Level)
-                .ThenBy(r => r.Name)
+                .OrderByDescending(r => r.IsSystem)
+                .ThenBy(r => r.DisplayName)
                 .Select(r => new RoleListDto
                 {
                     Id = r.Id,
                     Name = r.Name!,
                     DisplayName = r.DisplayName,
                     Description = r.Description,
-                    Level = r.Level,
                     IsSystem = r.IsSystem,
                     UserCount = _context.UserRoles.Count(ur => ur.RoleId == r.Id),
                     PermissionCount = _context.RoleClaims.Count(c => c.RoleId == r.Id && c.ClaimType == Permissions.ClaimType)
@@ -303,9 +306,19 @@ namespace Shop_API.Logics.Services.AuthServices
                 .Select(ur => ur.RoleId)
                 .ToListAsync(cancellationToken);
 
+            var claims = (await _context.RoleClaims
+                .AsNoTracking()
+                .Where(c => c.ClaimType == Permissions.ClaimType)
+                .Select(c => new { c.RoleId, Key = c.ClaimValue! })
+                .ToListAsync(cancellationToken))
+                .GroupBy(c => c.RoleId)
+                .ToDictionary(g => g.Key, g => g.Select(c => c.Key).ToHashSet(StringComparer.Ordinal));
+
             foreach (var role in roles)
             {
-                role.CanManage = !role.IsSystem && role.Level < actor.Level && !ownRoleIds.Contains(role.Id);
+                var held = claims.TryGetValue(role.Id, out var set) ? set : new HashSet<string>(StringComparer.Ordinal);
+
+                role.CanManage = !role.IsSystem && Permissions.IsStrictlyAbove(actor.Permissions, held) && !ownRoleIds.Contains(role.Id);
             }
 
             return roles;
@@ -328,7 +341,7 @@ namespace Shop_API.Logics.Services.AuthServices
 
             var role = await _context.Roles.FirstAsync(r => r.Id == id, cancellationToken);
 
-            EnsureManageable(actor, role);
+            EnsureManageable(actor, role, await LoadRolePermissionsAsync(id, cancellationToken));
 
             await EnsureNotOwnRoleAsync(actorId, id, cancellationToken);
 
@@ -360,18 +373,11 @@ namespace Shop_API.Logics.Services.AuthServices
                 }
             }
 
-            if (dto.Level.HasValue && dto.Level.Value != role.Level)
-            {
-                EnsureLevelAllowed(actor, dto.Level.Value);
-
-                role.Level = dto.Level.Value;
-
-                changed = true;
-            }
-
             if (dto.Permissions != null)
             {
                 var desired = NormalizePermissions(dto.Permissions);
+
+                EnsureBelow(actor, desired);
 
                 var claims = await _context.RoleClaims
                     .Where(c => c.RoleId == id && c.ClaimType == Permissions.ClaimType)
@@ -432,7 +438,7 @@ namespace Shop_API.Logics.Services.AuthServices
 
             var role = await _context.Roles.FirstAsync(r => r.Id == id, cancellationToken);
 
-            EnsureManageable(actor, role);
+            EnsureManageable(actor, role, await LoadRolePermissionsAsync(id, cancellationToken));
 
             await EnsureNotOwnRoleAsync(actorId, id, cancellationToken);
 

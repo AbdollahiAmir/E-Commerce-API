@@ -351,7 +351,7 @@ namespace Shop_API.Logics.Services.AuthServices
 
             if (access != null)
             {
-                me.Dto.Level = access.Level;
+                me.Dto.IsAdmin = access.IsAdmin;
 
                 me.Dto.Permissions = Permissions.All
                     .Select(p => p.Key)

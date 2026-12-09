@@ -1,6 +1,7 @@
 ﻿using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
+using Shop_API.Models.AnalyticsModels;
 using Shop_API.Models.AuthModels;
 using Shop_API.Models.BlogModels;
 using Shop_API.Models.DiscountModels;
@@ -48,6 +49,7 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, ApplicationRole, 
     public DbSet<BlogPostTag> BlogPostTags => Set<BlogPostTag>();
     public DbSet<BlogPostProduct> BlogPostProducts => Set<BlogPostProduct>();
     public DbSet<BlogComment> BlogComments => Set<BlogComment>();
+    public DbSet<PageViewStat> PageViewStats => Set<PageViewStat>();
     public DbSet<Discount> Discounts => Set<Discount>();
     public DbSet<DiscountProduct> DiscountProducts => Set<DiscountProduct>();
     public DbSet<DiscountUser> DiscountUsers => Set<DiscountUser>();

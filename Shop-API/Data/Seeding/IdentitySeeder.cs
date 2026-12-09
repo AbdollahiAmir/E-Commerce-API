@@ -8,10 +8,10 @@ namespace Shop_API.Data.Seeding
 {
     public static class IdentitySeeder
     {
-        private static readonly (string Name, string DisplayName, string Description, int Level)[] SystemRoles =
+        private static readonly (string Name, string DisplayName, string Description)[] SystemRoles =
         [
-            (RoleNames.Admin, "مدیر کل", "دسترسی کامل به همه‌ی بخش‌ها", RoleNames.AdminLevel),
-            (RoleNames.Customer, "مشتری", "نقش پیش‌فرض کاربران ثبت‌نام‌شده", RoleNames.CustomerLevel)
+            (RoleNames.Admin, "مدیر کل", "دسترسی کامل به همه‌ی بخش‌ها"),
+            (RoleNames.Customer, "مشتری", "نقش پیش‌فرض کاربران ثبت‌نام‌شده")
         ];
 
         public static async Task SeedAsync(IServiceProvider services)
@@ -43,7 +43,6 @@ namespace Shop_API.Data.Seeding
                     Name = role.Name,
                     DisplayName = role.DisplayName,
                     Description = role.Description,
-                    Level = role.Level,
                     IsSystem = true
                 });
 
@@ -91,7 +90,8 @@ namespace Shop_API.Data.Seeding
             ["discounts.create"] = ["discounts.manage"],
             ["discounts.edit"] = ["discounts.manage"],
             ["discounts.delete"] = ["discounts.manage"],
-            ["roles.manage"] = ["users.manage"]
+            ["roles.manage"] = ["users.manage"],
+            ["reports.view"] = ["reports.profit"]
         };
 
         private static async Task MigrateLegacyPermissionsAsync(IServiceProvider services)

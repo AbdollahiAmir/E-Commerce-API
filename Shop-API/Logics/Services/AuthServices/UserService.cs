@@ -16,7 +16,7 @@ namespace Shop_API.Logics.Services.AuthServices
         private const int MaxPageSize = 100;
         private const string InvalidAccessMessage = "دسترسی شما معتبر نیست.";
         private const string SelfMessage = "شما نمی‌توانید حساب یا نقش‌های خودتان را از این بخش تغییر دهید.";
-        private const string HigherUserMessage = "شما اجازه‌ی مدیریت کاربری با سطح برابر یا بالاتر از سطح خود را ندارید.";
+        private const string HigherUserMessage = "شما اجازه‌ی مدیریت کاربری را ندارید که مجوزهای او برابر یا فراتر از مجوزهای شماست.";
 
         private readonly AppDbContext _context;
         private readonly IUserAccessService _userAccessService;
@@ -88,6 +88,46 @@ namespace Shop_API.Logics.Services.AuthServices
             }
         }
 
+        private async Task<HashSet<string>> LoadUserPermissionsAsync(int userId, CancellationToken cancellationToken)
+        {
+            var keys = await (from ur in _context.UserRoles
+                              join c in _context.RoleClaims on ur.RoleId equals c.RoleId
+                              where ur.UserId == userId && c.ClaimType == Permissions.ClaimType
+                              select c.ClaimValue!).Distinct().ToListAsync(cancellationToken);
+
+            return keys.ToHashSet(StringComparer.Ordinal);
+        }
+
+        private async Task<Dictionary<int, HashSet<string>>> LoadRolePermissionMapAsync(IEnumerable<int> roleIds, CancellationToken cancellationToken)
+        {
+            var ids = roleIds.Distinct().ToList();
+
+            var rows = await _context.RoleClaims
+                .AsNoTracking()
+                .Where(c => ids.Contains(c.RoleId) && c.ClaimType == Permissions.ClaimType)
+                .Select(c => new { c.RoleId, Key = c.ClaimValue! })
+                .ToListAsync(cancellationToken);
+
+            return rows
+                .GroupBy(c => c.RoleId)
+                .ToDictionary(g => g.Key, g => g.Select(c => c.Key).ToHashSet(StringComparer.Ordinal));
+        }
+
+        private static HashSet<string> UnionOf(IEnumerable<int> roleIds, Dictionary<int, HashSet<string>> map)
+        {
+            var result = new HashSet<string>(StringComparer.Ordinal);
+
+            foreach (var id in roleIds)
+            {
+                if (map.TryGetValue(id, out var set))
+                {
+                    result.UnionWith(set);
+                }
+            }
+
+            return result;
+        }
+
         private async Task EnsureCanManageAsync(UserAccess actor, int actorId, int targetId, CancellationToken cancellationToken)
         {
             if (targetId == actorId)
@@ -95,12 +135,9 @@ namespace Shop_API.Logics.Services.AuthServices
                 throw new ForbiddenException(SelfMessage);
             }
 
-            var targetLevel = await (from ur in _context.UserRoles
-                                     join r in _context.Roles on ur.RoleId equals r.Id
-                                     where ur.UserId == targetId
-                                     select (int?)r.Level).MaxAsync(cancellationToken) ?? 0;
+            var targetPermissions = await LoadUserPermissionsAsync(targetId, cancellationToken);
 
-            if (targetLevel >= actor.Level)
+            if (!Permissions.IsStrictlyAbove(actor.Permissions, targetPermissions))
             {
                 throw new ForbiddenException(HigherUserMessage);
             }
@@ -124,22 +161,20 @@ namespace Shop_API.Logics.Services.AuthServices
                     Roles = (from ur in _context.UserRoles
                              join r in _context.Roles on ur.RoleId equals r.Id
                              where ur.UserId == u.Id
-                             orderby r.Level descending, r.Name
+                             orderby r.Name
                              select new UserRoleDto
                              {
                                  Id = r.Id,
                                  Name = r.Name!,
-                                 DisplayName = r.DisplayName,
-                                 Level = r.Level
+                                 DisplayName = r.DisplayName
                              }).ToList()
                 })
                 .FirstOrDefaultAsync(cancellationToken);
 
             if (user != null)
             {
-                user.Level = user.Roles.Count == 0 ? 0 : user.Roles.Max(r => r.Level);
-
-                user.CanManage = user.Id != actorId && user.Level < actor.Level;
+                user.CanManage = user.Id != actorId
+                    && Permissions.IsStrictlyAbove(actor.Permissions, await LoadUserPermissionsAsync(user.Id, cancellationToken));
             }
 
             return user;
@@ -204,22 +239,22 @@ namespace Shop_API.Logics.Services.AuthServices
                     Roles = (from ur in _context.UserRoles
                              join r in _context.Roles on ur.RoleId equals r.Id
                              where ur.UserId == u.Id
-                             orderby r.Level descending, r.Name
+                             orderby r.Name
                              select new UserRoleDto
                              {
                                  Id = r.Id,
                                  Name = r.Name!,
-                                 DisplayName = r.DisplayName,
-                                 Level = r.Level
+                                 DisplayName = r.DisplayName
                              }).ToList()
                 })
                 .ToListAsync(cancellationToken);
 
+            var map = await LoadRolePermissionMapAsync(items.SelectMany(i => i.Roles.Select(r => r.Id)), cancellationToken);
+
             foreach (var item in items)
             {
-                item.Level = item.Roles.Count == 0 ? 0 : item.Roles.Max(r => r.Level);
-
-                item.CanManage = item.Id != actorId && item.Level < actor.Level;
+                item.CanManage = item.Id != actorId
+                    && Permissions.IsStrictlyAbove(actor.Permissions, UnionOf(item.Roles.Select(r => r.Id), map));
             }
 
             return new PagedResult<UserListDto>
@@ -347,7 +382,7 @@ namespace Shop_API.Logics.Services.AuthServices
             var roles = await _context.Roles
                 .AsNoTracking()
                 .Where(r => roleIds.Contains(r.Id))
-                .Select(r => new { r.Id, r.Level, r.DisplayName })
+                .Select(r => new { r.Id, r.DisplayName })
                 .ToListAsync(cancellationToken);
 
             if (roles.Count != roleIds.Count)
@@ -355,11 +390,18 @@ namespace Shop_API.Logics.Services.AuthServices
                 throw new ArgumentException("یک یا چند نقش انتخاب‌شده وجود ندارد.");
             }
 
-            var forbidden = roles.FirstOrDefault(r => r.Level >= actor.Level);
+            var permissionMap = await LoadRolePermissionMapAsync(roleIds, cancellationToken);
+
+            var forbidden = roles.FirstOrDefault(r => !Permissions.Covers(actor.Permissions, UnionOf([r.Id], permissionMap)));
 
             if (forbidden != null)
             {
                 throw new ForbiddenException($"شما اجازه‌ی اختصاص نقش «{forbidden.DisplayName}» را ندارید.");
+            }
+
+            if (!Permissions.IsStrictlyAbove(actor.Permissions, UnionOf(roleIds, permissionMap)))
+            {
+                throw new ForbiddenException("مجموع مجوزهای نقش‌های انتخاب‌شده نباید با مجوزهای شما برابر یا بیشتر از آن باشد.");
             }
 
             var current = await _context.UserRoles
