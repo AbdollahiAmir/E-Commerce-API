@@ -69,6 +69,7 @@ public static class ServiceRegistrationExtensions
         services.AddScoped<IProductFileService, ProductFileService>();
         services.AddScoped<IDownloadService, DownloadService>();
         services.AddScoped<IReportService, ReportService>();
+        services.AddScoped<IStoreService, StoreService>();
         services.AddScoped<IReturnService, ReturnService>();
         services.AddScoped<IDiscountService, DiscountService>();
 

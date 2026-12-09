@@ -10,6 +10,10 @@
 
         public List<string> Roles { get; set; } = new();
 
+        public int Level { get; set; }
+
+        public List<string> Permissions { get; set; } = new();
+
         public DateTime CreatedAt { get; set; }
     }
 }

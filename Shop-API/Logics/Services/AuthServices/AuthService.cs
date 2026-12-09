@@ -29,9 +29,11 @@ namespace Shop_API.Logics.Services.AuthServices
         private readonly UserManager<ApplicationUser> _userManager;
         private readonly ITokenService _tokenService;
         private readonly LockoutOptions _lockout;
+        private readonly IUserAccessService _access;
 
-        public AuthService(AppDbContext context, UserManager<ApplicationUser> userManager, ITokenService tokenService, IOptions<IdentityOptions> identityOptions)
+        public AuthService(AppDbContext context, UserManager<ApplicationUser> userManager, ITokenService tokenService, IOptions<IdentityOptions> identityOptions, IUserAccessService access)
         {
+            _access = access;
             _lockout = identityOptions.Value.Lockout;
             _context = context;
             _userManager = userManager;
@@ -343,6 +345,18 @@ namespace Shop_API.Logics.Services.AuthServices
             if (!me.IsActive)
             {
                 throw new ForbiddenException(InactiveMessage);
+            }
+
+            var access = await _access.GetAsync(userId, cancellationToken);
+
+            if (access != null)
+            {
+                me.Dto.Level = access.Level;
+
+                me.Dto.Permissions = Permissions.All
+                    .Select(p => p.Key)
+                    .Where(key => Permissions.IsSatisfied(access.Permissions, key))
+                    .ToList();
             }
 
             return me.Dto;
