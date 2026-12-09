@@ -11,6 +11,11 @@
             public const string Manage = "media.manage";
         }
 
+        public static class Files
+        {
+            public const string Manage = "files.manage";
+        }
+
         public static class Brands
         {
             public const string Manage = "brands.manage";
@@ -82,6 +87,8 @@
             Media.Manage + "|" + Products.Create + "|" + Products.Edit + "|" + Brands.Manage + "|" +
             Categories.Manage + "|" + Blog.Write + "|" + Settings.Manage + "|" + Seo.Manage;
 
+        public const string FilePicker = Files.Manage + "|" + Products.Create + "|" + Products.Edit;
+
         public const string BrandRead = Brands.Manage + "|" + Products.View + "|" + Seo.Manage;
 
         public const string CategoryRead = Categories.Manage + "|" + Products.View + "|" + Seo.Manage;
@@ -134,6 +141,8 @@
         public static readonly IReadOnlyList<PermissionInfo> All =
         [
             new(Media.Manage, "مدیریت کامل مدیاسنتر (مشاهده، آپلود و حذف)", "رسانه"),
+
+            new(Files.Manage, "مدیریت کامل فایل‌منیجر (مشاهده، آپلود، ویرایش و حذف)", "فایل"),
 
             new(Brands.Manage, "مدیریت برندها (ایجاد، ویرایش، حذف)", "برند"),
 

@@ -67,6 +67,13 @@ namespace Shop_API.Logics.Services.ShopServices
                 .AsNoTracking()
                 .Where(f => productIds.Contains(f.ProductId))
                 .OrderBy(f => f.Id)
+                .Select(f => new
+                {
+                    f.Id,
+                    f.ProductId,
+                    f.Title,
+                    Size = f.FileAsset != null ? (long?)f.FileAsset.Size : null
+                })
                 .ToListAsync(cancellationToken);
 
             var records = await _context.DownloadRecords
@@ -175,16 +182,18 @@ namespace Shop_API.Logics.Services.ShopServices
 
             var file = await _context.ProductFiles
                 .AsNoTracking()
-                .FirstOrDefaultAsync(f => f.Id == fileId, cancellationToken);
+                .Where(f => f.Id == fileId && f.FileAsset != null)
+                .Select(f => new { f.FileAsset!.StorageKey, f.FileAsset.OriginalFileName })
+                .FirstOrDefaultAsync(cancellationToken);
 
-            var stream = file?.StorageKey == null ? null : _storage.OpenRead(file.StorageKey);
+            var stream = file == null ? null : _storage.OpenRead(file.StorageKey);
 
             if (stream == null)
             {
                 throw new NotFoundException("فایل مورد نظر یافت نشد.");
             }
 
-            return (stream, file!.FileName ?? file.StorageKey!);
+            return (stream, file!.OriginalFileName);
         }
     }
 }

@@ -24,11 +24,9 @@ namespace Shop_API.Logics.Services.ProductServices
         private readonly AppDbContext _context;
         private readonly IMediaService _mediaService;
         private readonly ICurrentUser _currentUser;
-        private readonly IDownloadStorage _downloadStorage;
 
-        public ProductService(AppDbContext context, IMediaService mediaService, ICurrentUser currentUser, IDownloadStorage downloadStorage)
+        public ProductService(AppDbContext context, IMediaService mediaService, ICurrentUser currentUser)
         {
-            _downloadStorage = downloadStorage;
             _context = context;
             _mediaService = mediaService;
             _currentUser = currentUser;
@@ -512,8 +510,6 @@ namespace Shop_API.Logics.Services.ProductServices
                 .Select(i => i.MediaId)
                 .ToListAsync(cancellationToken));
 
-            var storageKeys = new List<string>();
-
             if (product.Type == ProductType.Downloadable)
             {
                 var sold = await _context.OrderItems.AnyAsync(i => i.ProductId == id && i.IsDownloadable
@@ -523,11 +519,6 @@ namespace Shop_API.Logics.Services.ProductServices
                 {
                     throw new ConflictException("این محصول دانلودی فروخته شده و خریداران به فایل آن دسترسی دارند. به‌جای حذف، غیرفعالش کنید.");
                 }
-
-                storageKeys = await _context.ProductFiles
-                    .Where(f => f.ProductId == id && f.StorageKey != null)
-                    .Select(f => f.StorageKey!)
-                    .ToListAsync(cancellationToken);
 
                 await _context.DownloadRecords
                     .Where(r => r.ProductFile.ProductId == id)
@@ -543,11 +534,6 @@ namespace Shop_API.Logics.Services.ProductServices
             if (mediaIds.Count > 0)
             {
                 await _mediaService.DeleteIfUnusedAsync(mediaIds);
-            }
-
-            foreach (var key in storageKeys)
-            {
-                _downloadStorage.Delete(key);
             }
         }
     }

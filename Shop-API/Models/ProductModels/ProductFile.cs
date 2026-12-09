@@ -1,4 +1,6 @@
-﻿namespace Shop_API.Models.ProductModels
+﻿using Shop_API.Models.FileModels;
+
+namespace Shop_API.Models.ProductModels
 {
     public class ProductFile
     {
@@ -10,13 +12,11 @@
 
         public string Title { get; set; } = null!;
 
-        public string? StorageKey { get; set; }
+        public Guid? FileAssetId { get; set; }
+
+        public FileAsset? FileAsset { get; set; }
 
         public string? ExternalUrl { get; set; }
-
-        public string? FileName { get; set; }
-
-        public long? Size { get; set; }
 
         public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     }

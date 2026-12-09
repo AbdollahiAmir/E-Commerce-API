@@ -30,7 +30,7 @@ namespace Shop_API.Logics.Services.ProductServices
             return Path.Combine(_directory, storageKey);
         }
 
-        public async Task<string> SaveAsync(IFormFile file, CancellationToken cancellationToken = default)
+        public string ValidateUpload(IFormFile file)
         {
             if (file == null || file.Length == 0)
             {
@@ -51,11 +51,14 @@ namespace Shop_API.Logics.Services.ProductServices
                 throw new ArgumentException($"فرمت فایل مجاز نیست. فرمت‌های مجاز: {string.Join(" ", allowed)}");
             }
 
+            return extension;
+        }
+
+        public async Task SaveAsync(IFormFile file, string storageKey, CancellationToken cancellationToken = default)
+        {
             Directory.CreateDirectory(_directory);
 
-            var key = $"{Guid.NewGuid():N}{extension}";
-
-            var path = GetPath(key);
+            var path = GetPath(storageKey);
 
             try
             {
@@ -65,12 +68,10 @@ namespace Shop_API.Logics.Services.ProductServices
             }
             catch
             {
-                Delete(key);
+                Delete(storageKey);
 
                 throw;
             }
-
-            return key;
         }
 
         public Stream? OpenRead(string storageKey)

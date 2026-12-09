@@ -6,6 +6,7 @@
         public const string PaymentWindowMinutes = "orders.paymentWindowMinutes";
         public const string MaxPendingOrdersPerUser = "orders.maxPendingOrdersPerUser";
         public const string UnusedMediaRetentionHours = "media.unusedRetentionHours";
+        public const string UnusedFileRetentionHours = "files.unusedRetentionHours";
         public const string BlogAutoApproveComments = "blog.autoApproveComments";
 
         public static readonly IReadOnlyList<SettingDefinition> All =
@@ -14,6 +15,7 @@
             new(PaymentWindowMinutes, "مهلت پرداخت سفارش (دقیقه)", "سفارش", 15, 5, 1440),
             new(MaxPendingOrdersPerUser, "حداکثر سفارش پرداخت‌نشده‌ی هر کاربر", "سفارش", 3, 1, 20),
             new(UnusedMediaRetentionHours, "حذف خودکار رسانه‌ی بی‌استفاده پس از (ساعت، ۰ = غیرفعال)", "رسانه", 0, 0, 8760),
+            new(UnusedFileRetentionHours, "حذف خودکار فایل بی‌استفاده پس از (ساعت، ۰ = غیرفعال)", "فایل", 0, 0, 8760),
             new(BlogAutoApproveComments, "تأیید خودکار نظرات بلاگ (۱ = فعال، ۰ = نیاز به تأیید مدیر)", "بلاگ", 0, 0, 1)
         ];
     }

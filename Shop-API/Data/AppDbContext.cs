@@ -5,6 +5,7 @@ using Shop_API.Models.AnalyticsModels;
 using Shop_API.Models.AuthModels;
 using Shop_API.Models.BlogModels;
 using Shop_API.Models.DiscountModels;
+using Shop_API.Models.FileModels;
 using Shop_API.Models.OrderModels;
 using Shop_API.Models.OrderModels.CartModels;
 using Shop_API.Models.ProductModels;
@@ -26,6 +27,7 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, ApplicationRole, 
     public DbSet<VariantAttribute> VariantAttributes => Set<VariantAttribute>();
     public DbSet<ProductVariantImage> ProductVariantImages => Set<ProductVariantImage>();
     public DbSet<ProductImage> ProductImages => Set<ProductImage>();
+    public DbSet<FileAsset> FileAssets => Set<FileAsset>();
     public DbSet<ProductFile> ProductFiles => Set<ProductFile>();
     public DbSet<DownloadRecord> DownloadRecords => Set<DownloadRecord>();
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();

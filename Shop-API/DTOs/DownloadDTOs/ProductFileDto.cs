@@ -6,6 +6,8 @@
 
         public string Title { get; set; } = null!;
 
+        public Guid? FileId { get; set; }
+
         public string? FileName { get; set; }
 
         public long? Size { get; set; }

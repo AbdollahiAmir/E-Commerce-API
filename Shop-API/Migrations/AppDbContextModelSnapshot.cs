@@ -140,6 +140,36 @@ namespace Shop_API.Migrations
                     b.ToTable("ProductCategories", (string)null);
                 });
 
+            modelBuilder.Entity("Shop_API.Models.AnalyticsModels.PageViewStat", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date");
+
+                    b.Property<int>("TargetId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Type")
+                        .HasColumnType("int");
+
+                    b.Property<long>("Views")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Type", "TargetId");
+
+                    b.HasIndex("Date", "Type", "TargetId")
+                        .IsUnique();
+
+                    b.ToTable("PageViewStats", (string)null);
+                });
+
             modelBuilder.Entity("Shop_API.Models.AuthModels.ApplicationRole", b =>
                 {
                     b.Property<int>("Id")
@@ -169,9 +199,6 @@ namespace Shop_API.Migrations
                         .HasColumnType("bit")
                         .HasDefaultValue(false);
 
-                    b.Property<int>("Level")
-                        .HasColumnType("int");
-
                     b.Property<string>("Name")
                         .HasMaxLength(256)
                         .HasColumnType("nvarchar(256)");
@@ -187,10 +214,7 @@ namespace Shop_API.Migrations
                         .HasDatabaseName("RoleNameIndex")
                         .HasFilter("[NormalizedName] IS NOT NULL");
 
-                    b.ToTable("Roles", null, t =>
-                        {
-                            t.HasCheckConstraint("CK_Roles_Level", "[Level] >= 0");
-                        });
+                    b.ToTable("Roles", (string)null);
                 });
 
             modelBuilder.Entity("Shop_API.Models.AuthModels.ApplicationUser", b =>
@@ -764,6 +788,85 @@ namespace Shop_API.Migrations
                     b.HasIndex("UserId");
 
                     b.ToTable("DiscountUsers", (string)null);
+                });
+
+            modelBuilder.Entity("Shop_API.Models.FileModels.FileAsset", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("DeletionRequestedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Extension")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<bool>("IsDeleting")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
+                    b.Property<bool>("IsUploading")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
+                    b.Property<string>("OriginalFileName")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("nvarchar(255)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<long>("Size")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("StorageKey")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("UploadStartedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedAt");
+
+                    b.HasIndex("StorageKey")
+                        .IsUnique();
+
+                    b.ToTable("FileAssets", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_FileAssets_DeletionState", "([IsDeleting] = 0 AND [DeletionRequestedAt] IS NULL) OR ([IsDeleting] = 1 AND [DeletionRequestedAt] IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_FileAssets_Size", "[Size] > 0");
+
+                            t.HasCheckConstraint("CK_FileAssets_UploadState", "([IsUploading] = 0 AND [UploadStartedAt] IS NULL) OR ([IsUploading] = 1 AND [UploadStartedAt] IS NOT NULL AND [IsDeleting] = 0 AND [DeletionRequestedAt] IS NULL)");
+                        });
                 });
 
             modelBuilder.Entity("Shop_API.Models.MediaModels.Media", b =>
@@ -1594,19 +1697,11 @@ namespace Shop_API.Migrations
                         .HasMaxLength(2000)
                         .HasColumnType("nvarchar(2000)");
 
-                    b.Property<string>("FileName")
-                        .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)");
+                    b.Property<Guid?>("FileAssetId")
+                        .HasColumnType("uniqueidentifier");
 
                     b.Property<int>("ProductId")
                         .HasColumnType("int");
-
-                    b.Property<long?>("Size")
-                        .HasColumnType("bigint");
-
-                    b.Property<string>("StorageKey")
-                        .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)");
 
                     b.Property<string>("Title")
                         .IsRequired()
@@ -1615,11 +1710,15 @@ namespace Shop_API.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("ProductId");
+                    b.HasIndex("FileAssetId");
+
+                    b.HasIndex("ProductId", "FileAssetId")
+                        .IsUnique()
+                        .HasFilter("[FileAssetId] IS NOT NULL");
 
                     b.ToTable("ProductFiles", null, t =>
                         {
-                            t.HasCheckConstraint("CK_ProductFiles_Source", "([StorageKey] IS NOT NULL AND [ExternalUrl] IS NULL) OR ([StorageKey] IS NULL AND [ExternalUrl] IS NOT NULL)");
+                            t.HasCheckConstraint("CK_ProductFiles_Source", "([FileAssetId] IS NOT NULL AND [ExternalUrl] IS NULL) OR ([FileAssetId] IS NULL AND [ExternalUrl] IS NOT NULL)");
                         });
                 });
 
@@ -2470,11 +2569,18 @@ namespace Shop_API.Migrations
 
             modelBuilder.Entity("Shop_API.Models.ProductModels.ProductFile", b =>
                 {
+                    b.HasOne("Shop_API.Models.FileModels.FileAsset", "FileAsset")
+                        .WithMany("ProductFiles")
+                        .HasForeignKey("FileAssetId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("Shop_API.Models.ProductModels.Product", "Product")
                         .WithMany("Files")
                         .HasForeignKey("ProductId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.Navigation("FileAsset");
 
                     b.Navigation("Product");
                 });
@@ -2638,6 +2744,11 @@ namespace Shop_API.Migrations
                     b.Navigation("Products");
 
                     b.Navigation("Users");
+                });
+
+            modelBuilder.Entity("Shop_API.Models.FileModels.FileAsset", b =>
+                {
+                    b.Navigation("ProductFiles");
                 });
 
             modelBuilder.Entity("Shop_API.Models.MediaModels.Media", b =>

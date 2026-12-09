@@ -4,7 +4,9 @@
 
     public interface IDownloadStorage
     {
-        Task<string> SaveAsync(IFormFile file, CancellationToken cancellationToken = default);
+        string ValidateUpload(IFormFile file);
+
+        Task SaveAsync(IFormFile file, string storageKey, CancellationToken cancellationToken = default);
 
         Stream? OpenRead(string storageKey);
 

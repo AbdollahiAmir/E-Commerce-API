@@ -1,10 +1,8 @@
-﻿namespace Shop_API.DTOs.DownloadDTOs
+﻿namespace Shop_API.DTOs.FileDTOs
 {
-    public class ProductFileSettingsDto
+    public class FileSettingsDto
     {
         public long MaxUploadBytes { get; set; }
-
-        public int MaxFilesPerProduct { get; set; }
 
         public IReadOnlyList<string> AllowedExtensions { get; set; } = [];
     }

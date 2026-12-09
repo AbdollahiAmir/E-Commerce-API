@@ -10,20 +10,25 @@ namespace Shop_API.Data.Configuration.ProductConfigurations
         {
             builder.ToTable("ProductFiles", table => table.HasCheckConstraint(
                 "CK_ProductFiles_Source",
-                "([StorageKey] IS NOT NULL AND [ExternalUrl] IS NULL) OR ([StorageKey] IS NULL AND [ExternalUrl] IS NOT NULL)"));
+                "([FileAssetId] IS NOT NULL AND [ExternalUrl] IS NULL) OR ([FileAssetId] IS NULL AND [ExternalUrl] IS NOT NULL)"));
 
             builder.Property(f => f.Title).IsRequired().HasMaxLength(200);
 
-            builder.Property(f => f.StorageKey).HasMaxLength(500);
-
             builder.Property(f => f.ExternalUrl).HasMaxLength(2000);
-
-            builder.Property(f => f.FileName).HasMaxLength(255);
 
             builder.HasOne(f => f.Product)
                 .WithMany(p => p.Files)
                 .HasForeignKey(f => f.ProductId)
                 .OnDelete(DeleteBehavior.Cascade);
+
+            builder.HasOne(f => f.FileAsset)
+                .WithMany(a => a.ProductFiles)
+                .HasForeignKey(f => f.FileAssetId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            builder.HasIndex(f => new { f.ProductId, f.FileAssetId })
+                .IsUnique()
+                .HasFilter("[FileAssetId] IS NOT NULL");
         }
     }
 }
