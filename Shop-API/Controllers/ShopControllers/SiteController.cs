@@ -14,13 +14,24 @@ namespace Shop_API.Controllers.ShopControllers
     public class SiteController : ControllerBase
     {
         private readonly ISiteAppearanceService _service;
+        private readonly IStoreProfileService _profile;
 
-        public SiteController(ISiteAppearanceService service) => _service = service;
+        public SiteController(ISiteAppearanceService service, IStoreProfileService profile)
+        {
+            _service = service;
+            _profile = profile;
+        }
 
         [HttpGet]
         [ResponseCache(Duration = 60, Location = ResponseCacheLocation.Any)]
         public async Task<ActionResult<PublicSiteDto>> Get(CancellationToken cancellationToken)
-            => Ok(await _service.GetPublicAsync(cancellationToken));
+        {
+            var site = await _service.GetPublicAsync(cancellationToken);
+
+            site.Profile = await _profile.GetPublicAsync(cancellationToken);
+
+            return Ok(site);
+        }
 
         [HttpGet("theme.css")]
         [ResponseCache(Duration = 60, Location = ResponseCacheLocation.Any)]

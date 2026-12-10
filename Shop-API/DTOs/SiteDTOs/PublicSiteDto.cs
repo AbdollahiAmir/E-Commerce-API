@@ -15,5 +15,7 @@
         public EnamadDto? Enamad { get; set; }
 
         public string? EnamadVerificationCode { get; set; }
+
+        public PublicStoreProfileDto? Profile { get; set; }
     }
 }

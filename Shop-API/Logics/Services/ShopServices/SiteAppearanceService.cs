@@ -358,5 +358,36 @@ namespace Shop_API.Logics.Services.ShopServices
 
             return ToDto(site);
         }
+
+        public async Task<SiteAppearanceDto> ResetPaletteAsync(string mode, string rowVersion, int adminId, CancellationToken cancellationToken = default)
+        {
+            const string All = "all";
+
+            if (mode != All && mode != ThemeColors.Light && mode != ThemeColors.Dark)
+            {
+                throw new NotFoundException("پالت مورد نظر یافت نشد.");
+            }
+
+            if (string.IsNullOrWhiteSpace(rowVersion))
+            {
+                throw new ArgumentException("نسخه‌ی رکورد (rowVersion) الزامی است.");
+            }
+
+            var site = await LoadForEditAsync(rowVersion, cancellationToken);
+
+            if (mode != ThemeColors.Dark)
+            {
+                site.LightColors = "{}";
+            }
+
+            if (mode != ThemeColors.Light)
+            {
+                site.DarkColors = "{}";
+            }
+
+            await SaveAsync(site, adminId, cancellationToken);
+
+            return ToDto(site);
+        }
     }
 }

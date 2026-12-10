@@ -68,6 +68,7 @@ public static class ServiceRegistrationExtensions
         services.AddScoped<IPaymentService, PaymentService>();
         services.AddScoped<ISettingService, SettingService>();
         services.AddScoped<ISiteAppearanceService, SiteAppearanceService>();
+        services.AddScoped<IStoreProfileService, StoreProfileService>();
         services.AddDataProtection();
         services.AddSingleton<IDownloadStorage, LocalDownloadStorage>();
         services.AddScoped<IFileService, FileService>();

@@ -12,8 +12,23 @@ namespace Shop_API.Controllers.ShopControllers
     public class AdminSiteController : ControllerBase
     {
         private readonly ISiteAppearanceService _service;
+        private readonly IStoreProfileService _profile;
 
-        public AdminSiteController(ISiteAppearanceService service) => _service = service;
+        public AdminSiteController(ISiteAppearanceService service, IStoreProfileService profile)
+        {
+            _service = service;
+            _profile = profile;
+        }
+
+        [HttpGet("profile")]
+        [HasPermission(Permissions.Settings.Manage)]
+        public async Task<ActionResult<StoreProfileDto>> GetProfile(CancellationToken cancellationToken)
+            => Ok(await _profile.GetAsync(cancellationToken));
+
+        [HttpPut("profile")]
+        [HasPermission(Permissions.Settings.Manage)]
+        public async Task<ActionResult<StoreProfileDto>> EditProfile([FromBody] EditStoreProfileDto request, CancellationToken cancellationToken)
+            => Ok(await _profile.EditAsync(request, User.GetUserId(), cancellationToken));
 
         [HttpGet]
         [HasPermission(Permissions.Settings.Manage)]
@@ -29,5 +44,10 @@ namespace Shop_API.Controllers.ShopControllers
         [HasPermission(Permissions.Settings.Manage)]
         public async Task<ActionResult<SiteAppearanceDto>> EditPalette(string mode, [FromBody] EditThemePaletteDto request, CancellationToken cancellationToken)
             => Ok(await _service.EditPaletteAsync(mode, request, User.GetUserId(), cancellationToken));
+
+        [HttpDelete("palettes/{mode}")]
+        [HasPermission(Permissions.Settings.Manage)]
+        public async Task<ActionResult<SiteAppearanceDto>> ResetPalette(string mode, [FromQuery] string rowVersion, CancellationToken cancellationToken)
+            => Ok(await _service.ResetPaletteAsync(mode, rowVersion, User.GetUserId(), cancellationToken));
     }
 }

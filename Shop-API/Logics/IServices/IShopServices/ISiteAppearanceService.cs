@@ -15,5 +15,7 @@ namespace Shop_API.Logics.IServices.IShopServices
         Task<SiteAppearanceDto> EditAsync(EditSiteAppearanceDto dto, int adminId, CancellationToken cancellationToken = default);
 
         Task<SiteAppearanceDto> EditPaletteAsync(string mode, EditThemePaletteDto dto, int adminId, CancellationToken cancellationToken = default);
+
+        Task<SiteAppearanceDto> ResetPaletteAsync(string mode, string rowVersion, int adminId, CancellationToken cancellationToken = default);
     }
 }

@@ -43,6 +43,7 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, ApplicationRole, 
     public DbSet<ReturnItem> ReturnItems => Set<ReturnItem>();
     public DbSet<AppSetting> AppSettings => Set<AppSetting>();
     public DbSet<SiteAppearance> SiteAppearances => Set<SiteAppearance>();
+    public DbSet<StoreProfile> StoreProfiles => Set<StoreProfile>();
     public DbSet<BlogPost> BlogPosts => Set<BlogPost>();
     public DbSet<BlogPostImage> BlogPostImages => Set<BlogPostImage>();
     public DbSet<BlogPostSlug> BlogPostSlugs => Set<BlogPostSlug>();
