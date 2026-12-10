@@ -59,6 +59,8 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, ApplicationRole, 
     public DbSet<Discount> Discounts => Set<Discount>();
     public DbSet<DiscountProduct> DiscountProducts => Set<DiscountProduct>();
     public DbSet<DiscountUser> DiscountUsers => Set<DiscountUser>();
+    public DbSet<DiscountCategory> DiscountCategories => Set<DiscountCategory>();
+    public DbSet<DiscountBrand> DiscountBrands => Set<DiscountBrand>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

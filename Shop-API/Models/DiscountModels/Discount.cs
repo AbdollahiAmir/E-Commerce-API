@@ -40,6 +40,10 @@
 
         public ICollection<DiscountProduct> Products { get; set; } = new List<DiscountProduct>();
 
+        public ICollection<DiscountCategory> Categories { get; set; } = new List<DiscountCategory>();
+
+        public ICollection<DiscountBrand> Brands { get; set; } = new List<DiscountBrand>();
+
         public ICollection<DiscountUser> Users { get; set; } = new List<DiscountUser>();
     }
 }

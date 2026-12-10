@@ -16,6 +16,10 @@
 
         public List<DiscountProductDto> Products { get; set; } = [];
 
+        public List<DiscountProductDto> Categories { get; set; } = [];
+
+        public List<DiscountProductDto> Brands { get; set; } = [];
+
         public List<DiscountUserDto> Users { get; set; } = [];
 
         public byte[] RowVersion { get; set; } = null!;

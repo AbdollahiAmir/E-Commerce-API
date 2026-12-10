@@ -44,6 +44,12 @@ namespace Shop_API.DTOs.DiscountDTOs
         [MaxLength(1000, ErrorMessage = "تعداد محصولات انتخاب‌شده بیش از حد مجاز است.")]
         public List<int>? ProductIds { get; set; }
 
+        [MaxLength(500, ErrorMessage = "تعداد دسته‌بندی‌های انتخاب‌شده بیش از حد مجاز است.")]
+        public List<int>? CategoryIds { get; set; }
+
+        [MaxLength(500, ErrorMessage = "تعداد برندهای انتخاب‌شده بیش از حد مجاز است.")]
+        public List<int>? BrandIds { get; set; }
+
         public bool IsActive { get; set; } = true;
     }
 }

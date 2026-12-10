@@ -768,6 +768,36 @@ namespace Shop_API.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Shop_API.Models.DiscountModels.DiscountBrand", b =>
+                {
+                    b.Property<int>("DiscountId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("BrandId")
+                        .HasColumnType("int");
+
+                    b.HasKey("DiscountId", "BrandId");
+
+                    b.HasIndex("BrandId");
+
+                    b.ToTable("DiscountBrands", (string)null);
+                });
+
+            modelBuilder.Entity("Shop_API.Models.DiscountModels.DiscountCategory", b =>
+                {
+                    b.Property<int>("DiscountId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("CategoryId")
+                        .HasColumnType("int");
+
+                    b.HasKey("DiscountId", "CategoryId");
+
+                    b.HasIndex("CategoryId");
+
+                    b.ToTable("DiscountCategories", (string)null);
+                });
+
             modelBuilder.Entity("Shop_API.Models.DiscountModels.DiscountProduct", b =>
                 {
                     b.Property<int>("DiscountId")
@@ -2526,6 +2556,40 @@ namespace Shop_API.Migrations
                         .OnDelete(DeleteBehavior.Restrict);
                 });
 
+            modelBuilder.Entity("Shop_API.Models.DiscountModels.DiscountBrand", b =>
+                {
+                    b.HasOne("Shop_API.Models.ProductModels.Brand", null)
+                        .WithMany()
+                        .HasForeignKey("BrandId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Shop_API.Models.DiscountModels.Discount", "Discount")
+                        .WithMany("Brands")
+                        .HasForeignKey("DiscountId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Discount");
+                });
+
+            modelBuilder.Entity("Shop_API.Models.DiscountModels.DiscountCategory", b =>
+                {
+                    b.HasOne("Shop_API.Models.ProductModels.Category", null)
+                        .WithMany()
+                        .HasForeignKey("CategoryId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Shop_API.Models.DiscountModels.Discount", "Discount")
+                        .WithMany("Categories")
+                        .HasForeignKey("DiscountId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Discount");
+                });
+
             modelBuilder.Entity("Shop_API.Models.DiscountModels.DiscountProduct", b =>
                 {
                     b.HasOne("Shop_API.Models.DiscountModels.Discount", "Discount")
@@ -2927,6 +2991,10 @@ namespace Shop_API.Migrations
 
             modelBuilder.Entity("Shop_API.Models.DiscountModels.Discount", b =>
                 {
+                    b.Navigation("Brands");
+
+                    b.Navigation("Categories");
+
                     b.Navigation("Products");
 
                     b.Navigation("Users");

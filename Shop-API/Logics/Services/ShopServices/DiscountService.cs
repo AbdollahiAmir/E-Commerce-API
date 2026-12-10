@@ -140,13 +140,54 @@ namespace Shop_API.Logics.Services.ShopServices
 
             if (discount.ProductScope == DiscountProductScope.SelectedProducts)
             {
-                var productIds = (await _context.DiscountProducts
+                var matchedProducts = (await _context.DiscountProducts
                     .AsNoTracking()
                     .Where(p => p.DiscountId == discountId)
                     .Select(p => p.ProductId)
                     .ToListAsync(cancellationToken)).ToHashSet();
 
-                eligible = eligible.Where(l => productIds.Contains(l.ProductId)).ToList();
+                var selectedCategories = await _context.DiscountCategories
+                    .AsNoTracking()
+                    .Where(c => c.DiscountId == discountId)
+                    .Select(c => c.CategoryId)
+                    .ToListAsync(cancellationToken);
+
+                var selectedBrands = (await _context.DiscountBrands
+                    .AsNoTracking()
+                    .Where(b => b.DiscountId == discountId)
+                    .Select(b => b.BrandId)
+                    .ToListAsync(cancellationToken)).ToHashSet();
+
+                var categoryTree = selectedCategories.Count == 0
+                    ? new HashSet<int>()
+                    : await ExpandCategoriesAsync(selectedCategories, cancellationToken);
+
+                var lineProductIds = eligible.Select(l => l.ProductId).Distinct().ToList();
+
+                var traits = (selectedBrands.Count == 0 && categoryTree.Count == 0)
+                    ? new Dictionary<int, (int? BrandId, List<int> CategoryIds)>()
+                    : (await _context.Products
+                        .AsNoTracking()
+                        .Where(p => lineProductIds.Contains(p.Id))
+                        .Select(p => new { p.Id, p.BrandId, CategoryIds = p.Categories.Select(c => c.Id).ToList() })
+                        .ToListAsync(cancellationToken))
+                        .ToDictionary(p => p.Id, p => (p.BrandId, p.CategoryIds));
+
+                eligible = eligible.Where(l =>
+                {
+                    if (matchedProducts.Contains(l.ProductId))
+                    {
+                        return true;
+                    }
+
+                    if (!traits.TryGetValue(l.ProductId, out var trait))
+                    {
+                        return false;
+                    }
+
+                    return (trait.BrandId.HasValue && selectedBrands.Contains(trait.BrandId.Value))
+                        || trait.CategoryIds.Any(categoryTree.Contains);
+                }).ToList();
             }
 
             if (eligible.Count == 0)
@@ -192,6 +233,34 @@ namespace Shop_API.Logics.Services.ShopServices
             return new DiscountApplication(discount.Id, discount.Code, amount, Allocate(eligible, amount, eligibleTotal));
         }
 
+        private async Task<HashSet<int>> ExpandCategoriesAsync(List<int> roots, CancellationToken cancellationToken)
+        {
+            var edges = await _context.Categories
+                .AsNoTracking()
+                .Where(c => c.ParentCategoryId != null)
+                .Select(c => new { c.Id, ParentId = c.ParentCategoryId!.Value })
+                .ToListAsync(cancellationToken);
+
+            var children = edges.ToLookup(e => e.ParentId, e => e.Id);
+
+            var result = new HashSet<int>(roots);
+
+            var queue = new Queue<int>(roots);
+
+            while (queue.Count > 0)
+            {
+                foreach (var child in children[queue.Dequeue()])
+                {
+                    if (result.Add(child))
+                    {
+                        queue.Enqueue(child);
+                    }
+                }
+            }
+
+            return result;
+        }
+
         private static Dictionary<int, decimal> Allocate(List<DiscountLine> eligible, decimal amount, decimal eligibleTotal)
         {
             var ordered = eligible.OrderBy(l => l.VariantId).ToList();
@@ -230,7 +299,7 @@ namespace Shop_API.Logics.Services.ShopServices
             return result;
         }
 
-        private static (List<int> UserIds, List<int> ProductIds) Fill(Discount discount, SaveDiscountDto dto)
+        private static (List<int> UserIds, List<int> ProductIds, List<int> CategoryIds, List<int> BrandIds) Fill(Discount discount, SaveDiscountDto dto)
         {
             var code = Normalize(dto.Code)
                 ?? throw new ArgumentException("کد تخفیف باید ۳ تا ۳۲ کاراکتر و فقط شامل حروف انگلیسی، عدد، خط تیره یا زیرخط باشد.");
@@ -278,14 +347,22 @@ namespace Shop_API.Logics.Services.ShopServices
                 ? (dto.ProductIds ?? new List<int>()).Distinct().ToList()
                 : new List<int>();
 
+            var categoryIds = scope == DiscountProductScope.SelectedProducts
+                ? (dto.CategoryIds ?? new List<int>()).Distinct().ToList()
+                : new List<int>();
+
+            var brandIds = scope == DiscountProductScope.SelectedProducts
+                ? (dto.BrandIds ?? new List<int>()).Distinct().ToList()
+                : new List<int>();
+
             if (audience == DiscountAudience.SpecificUsers && userIds.Count == 0)
             {
                 throw new ArgumentException("برای کد تخفیف اختصاصی حداقل یک کاربر انتخاب کنید.");
             }
 
-            if (scope == DiscountProductScope.SelectedProducts && productIds.Count == 0)
+            if (scope == DiscountProductScope.SelectedProducts && productIds.Count == 0 && categoryIds.Count == 0 && brandIds.Count == 0)
             {
-                throw new ArgumentException("برای کد تخفیف محدود به محصولات، حداقل یک محصول انتخاب کنید.");
+                throw new ArgumentException("برای کد تخفیف محدود، حداقل یک محصول، دسته‌بندی یا برند انتخاب کنید.");
             }
 
             var description = string.IsNullOrWhiteSpace(dto.Description) ? null : dto.Description.Trim();
@@ -304,10 +381,10 @@ namespace Shop_API.Logics.Services.ShopServices
             discount.ProductScope = scope;
             discount.IsActive = dto.IsActive;
 
-            return (userIds, productIds);
+            return (userIds, productIds, categoryIds, brandIds);
         }
 
-        private async Task ValidateReferencesAsync(List<int> userIds, List<int> productIds, CancellationToken cancellationToken)
+        private async Task ValidateReferencesAsync(List<int> userIds, List<int> productIds, List<int> categoryIds, List<int> brandIds, CancellationToken cancellationToken)
         {
             if (userIds.Count > 0)
             {
@@ -335,15 +412,35 @@ namespace Shop_API.Logics.Services.ShopServices
                     throw new ArgumentException("یک یا چند محصول انتخاب‌شده وجود ندارند.");
                 }
             }
+
+            if (categoryIds.Count > 0)
+            {
+                var found = await _context.Categories.CountAsync(c => categoryIds.Contains(c.Id), cancellationToken);
+
+                if (found != categoryIds.Count)
+                {
+                    throw new ArgumentException("یک یا چند دسته‌بندی انتخاب‌شده وجود ندارند.");
+                }
+            }
+
+            if (brandIds.Count > 0)
+            {
+                var found = await _context.Brands.CountAsync(b => brandIds.Contains(b.Id), cancellationToken);
+
+                if (found != brandIds.Count)
+                {
+                    throw new ArgumentException("یک یا چند برند انتخاب‌شده وجود ندارند.");
+                }
+            }
         }
 
         public async Task<DiscountDto> CreateAsync(int adminId, SaveDiscountDto dto, CancellationToken cancellationToken = default)
         {
             var discount = new Discount { CreatedByUserId = adminId, CreatedAt = DateTime.UtcNow };
 
-            var (userIds, productIds) = Fill(discount, dto);
+            var (userIds, productIds, categoryIds, brandIds) = Fill(discount, dto);
 
-            await ValidateReferencesAsync(userIds, productIds, cancellationToken);
+            await ValidateReferencesAsync(userIds, productIds, categoryIds, brandIds, cancellationToken);
 
             if (await _context.Discounts.AnyAsync(d => d.Code == discount.Code, cancellationToken))
             {
@@ -353,6 +450,10 @@ namespace Shop_API.Logics.Services.ShopServices
             discount.Users = userIds.Select(id => new DiscountUser { UserId = id }).ToList();
 
             discount.Products = productIds.Select(id => new DiscountProduct { ProductId = id }).ToList();
+
+            discount.Categories = categoryIds.Select(id => new DiscountCategory { CategoryId = id }).ToList();
+
+            discount.Brands = brandIds.Select(id => new DiscountBrand { BrandId = id }).ToList();
 
             _context.Discounts.Add(discount);
 
@@ -380,9 +481,9 @@ namespace Shop_API.Logics.Services.ShopServices
 
                 var oldCode = discount.Code;
 
-                var (userIds, productIds) = Fill(discount, dto);
+                var (userIds, productIds, categoryIds, brandIds) = Fill(discount, dto);
 
-                await ValidateReferencesAsync(userIds, productIds, cancellationToken);
+                await ValidateReferencesAsync(userIds, productIds, categoryIds, brandIds, cancellationToken);
 
                 if (discount.Code != oldCode)
                 {
@@ -403,9 +504,17 @@ namespace Shop_API.Logics.Services.ShopServices
 
                 await _context.DiscountProducts.Where(p => p.DiscountId == id).ExecuteDeleteAsync(cancellationToken);
 
+                await _context.DiscountCategories.Where(c => c.DiscountId == id).ExecuteDeleteAsync(cancellationToken);
+
+                await _context.DiscountBrands.Where(b => b.DiscountId == id).ExecuteDeleteAsync(cancellationToken);
+
                 _context.DiscountUsers.AddRange(userIds.Select(userId => new DiscountUser { DiscountId = id, UserId = userId }));
 
                 _context.DiscountProducts.AddRange(productIds.Select(productId => new DiscountProduct { DiscountId = id, ProductId = productId }));
+
+                _context.DiscountCategories.AddRange(categoryIds.Select(categoryId => new DiscountCategory { DiscountId = id, CategoryId = categoryId }));
+
+                _context.DiscountBrands.AddRange(brandIds.Select(brandId => new DiscountBrand { DiscountId = id, BrandId = brandId }));
 
                 discount.UpdatedAt = DateTime.UtcNow;
 
@@ -528,6 +637,81 @@ namespace Shop_API.Logics.Services.ShopServices
             };
         }
 
+        public async Task<List<DiscountCategoryDto>> SearchCategoriesAsync(string? search, CancellationToken cancellationToken = default)
+        {
+            var all = await _context.Categories
+                .AsNoTracking()
+                .Select(c => new { c.Id, c.Name, c.ParentCategoryId })
+                .ToListAsync(cancellationToken);
+
+            var byId = all.ToDictionary(c => c.Id);
+
+            string PathOf(int id)
+            {
+                var names = new List<string>();
+
+                int? current = id;
+
+                var guard = 0;
+
+                while (current.HasValue && byId.TryGetValue(current.Value, out var node) && guard++ < 20)
+                {
+                    names.Add(node.Name);
+
+                    current = node.ParentCategoryId;
+                }
+
+                names.Reverse();
+
+                return string.Join(" › ", names);
+            }
+
+            var term = search?.Trim();
+
+            return all
+                .Where(c => string.IsNullOrEmpty(term) || c.Name.Contains(term, StringComparison.OrdinalIgnoreCase))
+                .Select(c => new DiscountCategoryDto { Id = c.Id, Name = c.Name, ParentId = c.ParentCategoryId, Path = PathOf(c.Id) })
+                .OrderBy(c => c.Path)
+                .Take(100)
+                .ToList();
+        }
+
+        public async Task<List<DiscountBrandDto>> SearchBrandsAsync(string? search, CancellationToken cancellationToken = default)
+        {
+            var query = _context.Brands.AsNoTracking().AsQueryable();
+
+            var term = search?.Trim();
+
+            if (!string.IsNullOrEmpty(term))
+            {
+                query = query.Where(b => b.Name.Contains(term));
+            }
+
+            return await query
+                .OrderBy(b => b.Name)
+                .Take(100)
+                .Select(b => new DiscountBrandDto { Id = b.Id, Name = b.Name })
+                .ToListAsync(cancellationToken);
+        }
+
+        public async Task<List<DiscountProductDto>> SearchProductsAsync(string? search, CancellationToken cancellationToken = default)
+        {
+            var query = _context.Products.AsNoTracking().AsQueryable();
+
+            var term = search?.Trim();
+
+            if (!string.IsNullOrEmpty(term))
+            {
+                query = query.Where(p => p.Name.Contains(term));
+            }
+
+            return await query
+                .OrderBy(p => p.Name)
+                .Take(50)
+                .Select(p => new DiscountProductDto { Id = p.Id, Name = p.Name })
+                .ToListAsync(cancellationToken);
+        }
+
         public async Task<DiscountDto> GetByIdAsync(int id, CancellationToken cancellationToken = default)
         {
             var result = await _context.Discounts
@@ -563,6 +747,20 @@ namespace Shop_API.Logics.Services.ShopServices
                                      where dp.DiscountId == id
                                      orderby p.Name
                                      select new DiscountProductDto { Id = p.Id, Name = p.Name })
+                .ToListAsync(cancellationToken);
+
+            result.Categories = await (from dc in _context.DiscountCategories.AsNoTracking()
+                                       join c in _context.Categories.AsNoTracking() on dc.CategoryId equals c.Id
+                                       where dc.DiscountId == id
+                                       orderby c.Name
+                                       select new DiscountProductDto { Id = c.Id, Name = c.Name })
+                .ToListAsync(cancellationToken);
+
+            result.Brands = await (from db in _context.DiscountBrands.AsNoTracking()
+                                   join b in _context.Brands.AsNoTracking() on db.BrandId equals b.Id
+                                   where db.DiscountId == id
+                                   orderby b.Name
+                                   select new DiscountProductDto { Id = b.Id, Name = b.Name })
                 .ToListAsync(cancellationToken);
 
             result.Users = await (from du in _context.DiscountUsers.AsNoTracking()

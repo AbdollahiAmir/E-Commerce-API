@@ -26,6 +26,21 @@ namespace Shop_API.Controllers.ShopControllers
         public async Task<ActionResult<PagedResult<CustomerLookupDto>>> SearchCustomers([FromQuery] string? search = null, [FromQuery] int page = 1, [FromQuery] int pageSize = 20, CancellationToken cancellationToken = default)
             => Ok(await _service.SearchCustomersAsync(search, page, pageSize, cancellationToken));
 
+        [HttpGet("lookups/categories")]
+        [HasPermission(Permissions.Discounts.Manage)]
+        public async Task<ActionResult<List<DiscountCategoryDto>>> SearchCategories([FromQuery] string? search = null, CancellationToken cancellationToken = default)
+            => Ok(await _service.SearchCategoriesAsync(search, cancellationToken));
+
+        [HttpGet("lookups/brands")]
+        [HasPermission(Permissions.Discounts.Manage)]
+        public async Task<ActionResult<List<DiscountBrandDto>>> SearchBrands([FromQuery] string? search = null, CancellationToken cancellationToken = default)
+            => Ok(await _service.SearchBrandsAsync(search, cancellationToken));
+
+        [HttpGet("lookups/products")]
+        [HasPermission(Permissions.Discounts.Manage)]
+        public async Task<ActionResult<List<DiscountProductDto>>> SearchProducts([FromQuery] string? search = null, CancellationToken cancellationToken = default)
+            => Ok(await _service.SearchProductsAsync(search, cancellationToken));
+
         [HttpGet("{id:int}")]
         [HasPermission(Permissions.Discounts.View)]
         public async Task<ActionResult<DiscountDto>> GetById(int id, CancellationToken cancellationToken)
