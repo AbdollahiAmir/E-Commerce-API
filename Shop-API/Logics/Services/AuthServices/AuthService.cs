@@ -9,6 +9,7 @@ using Shop_API.Exceptions;
 using Shop_API.Logics.Helpers;
 using Shop_API.Logics.IServices.IAuthServices;
 using Shop_API.Models.AuthModels;
+using Shop_API.Models.SecurityModels;
 using System.Globalization;
 
 namespace Shop_API.Logics.Services.AuthServices
@@ -30,9 +31,13 @@ namespace Shop_API.Logics.Services.AuthServices
         private readonly ITokenService _tokenService;
         private readonly LockoutOptions _lockout;
         private readonly IUserAccessService _access;
+        private readonly IAuditService _audit;
+        private readonly IHttpContextAccessor _accessor;
 
-        public AuthService(AppDbContext context, UserManager<ApplicationUser> userManager, ITokenService tokenService, IOptions<IdentityOptions> identityOptions, IUserAccessService access)
+        public AuthService(AppDbContext context, UserManager<ApplicationUser> userManager, ITokenService tokenService, IOptions<IdentityOptions> identityOptions, IUserAccessService access, IAuditService audit, IHttpContextAccessor accessor)
         {
+            _audit = audit;
+            _accessor = accessor;
             _access = access;
             _lockout = identityOptions.Value.Lockout;
             _context = context;
@@ -51,7 +56,9 @@ namespace Shop_API.Logics.Services.AuthServices
                 UserId = userId,
                 SessionId = sessionId,
                 TokenHash = refresh.Hash,
-                ExpiresAt = refresh.ExpiresAt
+                ExpiresAt = refresh.ExpiresAt,
+                IpAddress = ClientInfoHelper.Ip(_accessor.HttpContext),
+                UserAgent = ClientInfoHelper.UserAgent(_accessor.HttpContext)
             };
 
             var response = new AuthResponseDto
@@ -161,7 +168,11 @@ namespace Shop_API.Logics.Services.AuthServices
 
             _context.RefreshTokens.Add(entity);
 
+            _audit.StageLoginAttempt(user.Id, phone, LoginOutcome.Success, entity.SessionId);
+
             await _context.SaveChangesAsync(cancellationToken);
+
+            await _audit.RecordAsync(AuditTargetType.User, user.Id, user.FullName, AuditActions.UserRegister, $"کاربر «{user.FullName}» ثبت‌نام کرد.", null, user.Id, cancellationToken);
 
             await transaction.CommitAsync(cancellationToken);
 
@@ -181,10 +192,21 @@ namespace Shop_API.Logics.Services.AuthServices
             {
                 _userManager.PasswordHasher.VerifyHashedPassword(DummyUser, DummyHash, dto.Password);
 
+                await _audit.RecordLoginAttemptAsync(null, phone, LoginOutcome.UnknownUser);
+
                 throw new UnauthorizedException(InvalidCredentialsMessage);
             }
 
-            EnsureNotLocked(user);
+            try
+            {
+                EnsureNotLocked(user);
+            }
+            catch (LockedException)
+            {
+                await _audit.RecordLoginAttemptAsync(user.Id, phone, LoginOutcome.Locked);
+
+                throw;
+            }
 
             var passwordValid = await _userManager.CheckPasswordAsync(user, dto.Password);
 
@@ -192,11 +214,15 @@ namespace Shop_API.Logics.Services.AuthServices
             {
                 await RegisterFailedAttemptAsync(user.Id);
 
+                await _audit.RecordLoginAttemptAsync(user.Id, phone, LoginOutcome.InvalidPassword);
+
                 throw new UnauthorizedException(InvalidCredentialsMessage);
             }
 
             if (!user.IsActive)
             {
+                await _audit.RecordLoginAttemptAsync(user.Id, phone, LoginOutcome.Inactive);
+
                 throw new ForbiddenException(InactiveMessage);
             }
 
@@ -208,6 +234,8 @@ namespace Shop_API.Logics.Services.AuthServices
             var (entity, response) = BuildSession(user.Id, Guid.NewGuid());
 
             _context.RefreshTokens.Add(entity);
+
+            _audit.StageLoginAttempt(user.Id, phone, LoginOutcome.Success, entity.SessionId);
 
             await _context.SaveChangesAsync(cancellationToken);
 
@@ -383,6 +411,8 @@ namespace Shop_API.Logics.Services.AuthServices
 
                 if (fullName != user.FullName)
                 {
+                    var oldName = user.FullName;
+
                     user.FullName = fullName;
 
                     user.UpdatedAt = DateTime.UtcNow;
@@ -397,6 +427,8 @@ namespace Shop_API.Logics.Services.AuthServices
                     {
                         throw new ConflictException("اطلاعات شما هم‌زمان توسط عملیات دیگری تغییر کرده است. لطفاً دوباره تلاش کنید.");
                     }
+
+                    await _audit.RecordAsync(AuditTargetType.User, userId, user.FullName, AuditActions.UserProfile, $"کاربر «{user.FullName}» پروفایل خود را ویرایش کرد.", [new AuditChange("نام", oldName, user.FullName)], userId, cancellationToken);
                 }
             }
 
@@ -450,6 +482,8 @@ namespace Shop_API.Logics.Services.AuthServices
             _context.RefreshTokens.Add(entity);
 
             await _context.SaveChangesAsync(cancellationToken);
+
+            await _audit.RecordAsync(AuditTargetType.User, userId, user.FullName, AuditActions.UserPassword, $"کاربر «{user.FullName}» رمز عبور خود را تغییر داد و نشست‌های قبلی او ابطال شد.", null, userId, cancellationToken);
 
             await transaction.CommitAsync(cancellationToken);
 

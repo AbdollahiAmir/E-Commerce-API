@@ -11,6 +11,13 @@
             public const string Manage = "media.manage";
         }
 
+        public static class Security
+        {
+            public const string View = "security.view";
+
+            public const string Sessions = "security.sessions";
+        }
+
         public static class Files
         {
             public const string Manage = "files.manage";
@@ -107,7 +114,8 @@
             [Products.Edit] = [Products.Create],
             [Orders.View] = [Orders.Manage],
             [Discounts.View] = [Discounts.Manage],
-            [Users.View] = [Users.Manage]
+            [Users.View] = [Users.Manage],
+            [Security.View] = [Security.Sessions]
         };
 
         public static bool IsSatisfied(ICollection<string> held, string required)
@@ -141,6 +149,10 @@
         public static readonly IReadOnlyList<PermissionInfo> All =
         [
             new(Media.Manage, "مدیریت کامل مدیاسنتر (مشاهده، آپلود و حذف)", "رسانه"),
+
+            new(Security.View, "مشاهده‌ی تاریخچه‌ی تغییرات، ورودها و نشست‌های فعال", "امنیت"),
+
+            new(Security.Sessions, "ابطال نشست‌های فعال کاربران", "امنیت"),
 
             new(Files.Manage, "مدیریت کامل فایل‌منیجر (مشاهده، آپلود، ویرایش و حذف)", "فایل"),
 

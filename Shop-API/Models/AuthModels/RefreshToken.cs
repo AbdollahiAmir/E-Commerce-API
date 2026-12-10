@@ -18,6 +18,10 @@
 
         public int? ReplacedByTokenId { get; set; }
 
+        public string? IpAddress { get; set; }
+
+        public string? UserAgent { get; set; }
+
         public ApplicationUser User { get; set; } = null!;
     }
 }

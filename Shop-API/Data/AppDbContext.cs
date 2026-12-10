@@ -9,6 +9,7 @@ using Shop_API.Models.FileModels;
 using Shop_API.Models.OrderModels;
 using Shop_API.Models.OrderModels.CartModels;
 using Shop_API.Models.ProductModels;
+using Shop_API.Models.SecurityModels;
 using Shop_API.Models.SettingModels;
 using Shop_API.Models.ShippingModels;
 
@@ -31,6 +32,8 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, ApplicationRole, 
     public DbSet<ProductFile> ProductFiles => Set<ProductFile>();
     public DbSet<DownloadRecord> DownloadRecords => Set<DownloadRecord>();
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
+    public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
+    public DbSet<LoginAttempt> LoginAttempts => Set<LoginAttempt>();
     public DbSet<Province> Provinces => Set<Province>();
     public DbSet<City> Cities => Set<City>();
     public DbSet<Address> Addresses => Set<Address>();

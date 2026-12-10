@@ -7,6 +7,7 @@ using Shop_API.DTOs.RoleDTOs;
 using Shop_API.Exceptions;
 using Shop_API.Logics.Helpers;
 using Shop_API.Logics.IServices.IAuthServices;
+using Shop_API.Models.SecurityModels;
 using Shop_API.Models.AuthModels;
 
 namespace Shop_API.Logics.Services.AuthServices
@@ -25,12 +26,19 @@ namespace Shop_API.Logics.Services.AuthServices
         private readonly AppDbContext _context;
         private readonly RoleManager<ApplicationRole> _roleManager;
         private readonly IUserAccessService _userAccessService;
+        private readonly IAuditService _audit;
 
-        public RoleService(AppDbContext context, RoleManager<ApplicationRole> roleManager, IUserAccessService userAccessService)
+        public RoleService(AppDbContext context, RoleManager<ApplicationRole> roleManager, IUserAccessService userAccessService, IAuditService audit)
         {
+            _audit = audit;
             _context = context;
             _roleManager = roleManager;
             _userAccessService = userAccessService;
+        }
+
+        private static string PermissionLabels(IEnumerable<string> keys)
+        {
+            return string.Join("، ", keys.Select(k => PermissionNames.TryGetValue(k, out var name) ? name : k).OrderBy(n => n));
         }
 
         private async Task<UserAccess> GetActorAsync(int actorId, CancellationToken cancellationToken)
@@ -276,6 +284,16 @@ namespace Shop_API.Logics.Services.AuthServices
                 throw new ArgumentException(string.Join(" ", result.Errors.Select(e => e.Description)));
             }
 
+            await _audit.RecordAsync(
+                AuditTargetType.Role,
+                role.Id,
+                role.DisplayName,
+                AuditActions.RoleCreate,
+                $"نقش «{role.DisplayName}» ایجاد شد.",
+                [new AuditChange("مجوزها", null, PermissionLabels(permissions))],
+                actorId,
+                cancellationToken);
+
             await transaction.CommitAsync(cancellationToken);
 
             return (await LoadRoleAsync(actor, actorId, role.Id, cancellationToken))!;
@@ -349,12 +367,16 @@ namespace Shop_API.Logics.Services.AuthServices
 
             var changed = false;
 
+            var changes = new List<AuditChange>();
+
             if (dto.DisplayName != null)
             {
                 var displayName = NormalizeDisplayName(dto.DisplayName);
 
                 if (displayName != role.DisplayName)
                 {
+                    changes.Add(new AuditChange("عنوان نمایشی", role.DisplayName, displayName));
+
                     role.DisplayName = displayName;
 
                     changed = true;
@@ -367,6 +389,8 @@ namespace Shop_API.Logics.Services.AuthServices
 
                 if (description != role.Description)
                 {
+                    changes.Add(new AuditChange("توضیحات", role.Description, description));
+
                     role.Description = description;
 
                     changed = true;
@@ -408,6 +432,16 @@ namespace Shop_API.Logics.Services.AuthServices
                     }));
                 }
 
+                if (added.Count > 0)
+                {
+                    changes.Add(new AuditChange("مجوزهای افزوده‌شده", null, PermissionLabels(added)));
+                }
+
+                if (removed.Count > 0)
+                {
+                    changes.Add(new AuditChange("مجوزهای حذف‌شده", PermissionLabels(removed), null));
+                }
+
                 if (added.Count > 0 || removed.Count > 0)
                 {
                     changed = true;
@@ -419,6 +453,8 @@ namespace Shop_API.Logics.Services.AuthServices
                 role.ConcurrencyStamp = Guid.NewGuid().ToString();
 
                 await SaveAsync(cancellationToken);
+
+                await _audit.RecordAsync(AuditTargetType.Role, id, role.DisplayName, AuditActions.RoleEdit, $"نقش «{role.DisplayName}» ویرایش شد.", changes, actorId, cancellationToken);
 
                 await transaction.CommitAsync(cancellationToken);
 
@@ -449,9 +485,23 @@ namespace Shop_API.Logics.Services.AuthServices
                 throw new ConflictException($"این نقش به {userCount} کاربر اختصاص داده شده و قابل حذف نیست.");
             }
 
+            var removedPermissions = await LoadRolePermissionsAsync(id, cancellationToken);
+
+            var roleName = role.DisplayName;
+
             _context.Roles.Remove(role);
 
             await SaveAsync(cancellationToken);
+
+            await _audit.RecordAsync(
+                AuditTargetType.Role,
+                id,
+                roleName,
+                AuditActions.RoleDelete,
+                $"نقش «{roleName}» حذف شد.",
+                removedPermissions.Count > 0 ? new List<AuditChange> { new("مجوزها", PermissionLabels(removedPermissions), null) } : null,
+                actorId,
+                cancellationToken);
 
             await transaction.CommitAsync(cancellationToken);
         }

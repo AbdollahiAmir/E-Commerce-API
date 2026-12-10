@@ -8,6 +8,7 @@ using Shop_API.DTOs.UserDTOs;
 using Shop_API.Exceptions;
 using Shop_API.Logics.Helpers;
 using Shop_API.Logics.IServices.IAuthServices;
+using Shop_API.Models.SecurityModels;
 
 namespace Shop_API.Logics.Services.AuthServices
 {
@@ -20,9 +21,11 @@ namespace Shop_API.Logics.Services.AuthServices
 
         private readonly AppDbContext _context;
         private readonly IUserAccessService _userAccessService;
+        private readonly IAuditService _audit;
 
-        public UserService(AppDbContext context, IUserAccessService userAccessService)
+        public UserService(AppDbContext context, IUserAccessService userAccessService, IAuditService audit)
         {
+            _audit = audit;
             _context = context;
             _userAccessService = userAccessService;
         }
@@ -296,6 +299,10 @@ namespace Shop_API.Logics.Services.AuthServices
 
             var deactivated = false;
 
+            var oldName = user.FullName;
+
+            var oldActive = user.IsActive;
+
             if (dto.FullName != null)
             {
                 var fullName = dto.FullName.Trim();
@@ -338,6 +345,31 @@ namespace Shop_API.Logics.Services.AuthServices
                         .Where(t => t.UserId == id && t.RevokedAt == null)
                         .ExecuteUpdateAsync(setters => setters.SetProperty(t => t.RevokedAt, now), cancellationToken);
                 }
+
+                var changes = new List<AuditChange>();
+
+                if (user.FullName != oldName)
+                {
+                    changes.Add(new AuditChange("نام", oldName, user.FullName));
+                }
+
+                if (user.IsActive != oldActive)
+                {
+                    changes.Add(new AuditChange("وضعیت", oldActive ? "فعال" : "غیرفعال", user.IsActive ? "فعال" : "غیرفعال"));
+                }
+
+                var action = user.FullName == oldName && user.IsActive != oldActive
+                    ? (user.IsActive ? AuditActions.UserActivate : AuditActions.UserDeactivate)
+                    : AuditActions.UserEdit;
+
+                var summary = action switch
+                {
+                    AuditActions.UserActivate => $"کاربر «{user.FullName}» فعال شد.",
+                    AuditActions.UserDeactivate => $"کاربر «{user.FullName}» غیرفعال شد و نشست‌های او ابطال شد.",
+                    _ => $"اطلاعات کاربر «{user.FullName}» ویرایش شد."
+                };
+
+                await _audit.RecordAsync(AuditTargetType.User, id, user.FullName, action, summary, changes, actorId, cancellationToken);
 
                 await transaction.CommitAsync(cancellationToken);
 
@@ -426,6 +458,13 @@ namespace Shop_API.Logics.Services.AuthServices
                 throw new ForbiddenException("شما نمی‌توانید نقشی را اضافه یا حذف کنید که مجوزهایی فراتر از مجوزهای شما دارد.");
             }
 
+            var oldRoleNames = await _context.Roles
+                .AsNoTracking()
+                .Where(r => current.Contains(r.Id))
+                .OrderBy(r => r.DisplayName)
+                .Select(r => r.DisplayName)
+                .ToListAsync(cancellationToken);
+
             if (toRemove.Count > 0)
             {
                 await _context.UserRoles
@@ -446,6 +485,18 @@ namespace Shop_API.Logics.Services.AuthServices
                 }));
 
                 await SaveAsync(cancellationToken);
+
+                var newRoleNames = roles.Select(r => r.DisplayName).OrderBy(n => n).ToList();
+
+                await _audit.RecordAsync(
+                    AuditTargetType.User,
+                    id,
+                    user.FullName,
+                    AuditActions.UserRoles,
+                    $"نقش‌های کاربر «{user.FullName}» تغییر کرد.",
+                    [new AuditChange("نقش‌ها", string.Join("، ", oldRoleNames), string.Join("، ", newRoleNames))],
+                    actorId,
+                    cancellationToken);
             }
 
             await transaction.CommitAsync(cancellationToken);

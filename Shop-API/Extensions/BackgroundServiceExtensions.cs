@@ -13,6 +13,7 @@ public static class BackgroundServiceExtensions
         services.AddHostedService<OrderExpiryService>();
         services.AddHostedService<FileRecoveryService>();
         services.AddHostedService<RefreshTokenCleanupService>();
+        services.AddHostedService<SecurityLogCleanupService>();
 
         return services;
     }

@@ -22,6 +22,12 @@ namespace Shop_API.Data.Configuration.AuthConfigurations
             builder.Property(t => t.ExpiresAt)
                 .IsRequired();
 
+            builder.Property(t => t.IpAddress)
+                .HasMaxLength(45);
+
+            builder.Property(t => t.UserAgent)
+                .HasMaxLength(300);
+
             builder.HasIndex(t => t.TokenHash)
                 .IsUnique();
 
