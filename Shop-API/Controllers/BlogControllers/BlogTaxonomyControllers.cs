@@ -16,12 +16,12 @@ namespace Shop_API.Controllers.BlogControllers
         public AdminBlogTaxonomyController(IBlogTaxonomyService service) => _service = service;
 
         [HttpGet("categories")]
-        [HasPermission(Permissions.BlogAny)]
+        [HasPermission(Permissions.BlogTaxonomyRead)]
         public async Task<ActionResult<List<BlogCategoryDto>>> GetCategories(CancellationToken cancellationToken)
             => Ok(await _service.GetCategoriesAsync(cancellationToken));
 
         [HttpGet("categories/{id:int}")]
-        [HasPermission(Permissions.BlogAny)]
+        [HasPermission(Permissions.BlogTaxonomyRead)]
         public async Task<ActionResult<BlogCategoryDto>> GetCategory(int id, CancellationToken cancellationToken)
             => Ok(await _service.GetCategoryAsync(id, cancellationToken));
 
@@ -49,7 +49,7 @@ namespace Shop_API.Controllers.BlogControllers
         }
 
         [HttpGet("tags")]
-        [HasPermission(Permissions.BlogAny)]
+        [HasPermission(Permissions.BlogTaxonomyRead)]
         public async Task<ActionResult<PagedResult<BlogTagDto>>> GetTags([FromQuery] int page = 1, [FromQuery] int pageSize = 50, [FromQuery] string? search = null, CancellationToken cancellationToken = default)
             => Ok(await _service.GetTagsAsync(page, pageSize, search, cancellationToken));
 

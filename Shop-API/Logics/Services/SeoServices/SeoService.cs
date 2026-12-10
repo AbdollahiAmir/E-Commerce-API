@@ -55,7 +55,8 @@ namespace Shop_API.Logics.Services.SeoServices
             SeoTarget.Product => Permissions.Products.View + "|" + Permissions.Seo.Manage,
             SeoTarget.Brand => Permissions.BrandRead,
             SeoTarget.Category => Permissions.CategoryRead,
-            _ => Permissions.BlogAny
+            SeoTarget.BlogPost => Permissions.BlogAny,
+            _ => Permissions.BlogTaxonomyRead
         };
 
         private static string WritePermission(SeoTarget target) => target switch

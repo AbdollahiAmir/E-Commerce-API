@@ -104,6 +104,8 @@
 
         public const string BlogAny = Blog.Write + "|" + Blog.Publish + "|" + Blog.Delete + "|" + Blog.ManageAll + "|" + Seo.Manage;
 
+        public const string BlogTaxonomyRead = BlogAny + "|" + Blog.Categories;
+
         public const string SeoRead =
             Seo.Manage + "|" + Products.View + "|" + Brands.Manage + "|" + Categories.Manage + "|" +
             Blog.Write + "|" + Blog.Publish + "|" + Blog.Delete + "|" + Blog.ManageAll + "|" + Blog.Categories;
