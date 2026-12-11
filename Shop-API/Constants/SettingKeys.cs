@@ -9,6 +9,7 @@
         public const string UnusedFileRetentionHours = "files.unusedRetentionHours";
         public const string LoginHistoryRetentionDays = "security.loginHistoryRetentionDays";
         public const string AuditRetentionDays = "security.auditRetentionDays";
+        public const string DashboardMaxShortcuts = "dashboard.maxShortcuts";
         public const string BlogAutoApproveComments = "blog.autoApproveComments";
 
         public static readonly IReadOnlyList<SettingDefinition> All =
@@ -20,6 +21,7 @@
             new(UnusedFileRetentionHours, "حذف خودکار فایل بی‌استفاده پس از (ساعت، ۰ = غیرفعال)", "فایل", 0, 0, 8760),
             new(LoginHistoryRetentionDays, "نگه‌داری تاریخچه‌ی ورود (روز)", "امنیت", 180, 7, 3650),
             new(AuditRetentionDays, "نگه‌داری تاریخچه‌ی تغییرات کاربران و نقش‌ها (روز، ۰ = همیشه)", "امنیت", 0, 0, 3650),
+            new(DashboardMaxShortcuts, "حداکثر تعداد میانبر داشبورد برای هر کاربر", "داشبورد", 8, 1, 24),
             new(BlogAutoApproveComments, "تأیید خودکار نظرات بلاگ (۱ = فعال، ۰ = نیاز به تأیید مدیر)", "بلاگ", 0, 0, 1)
         ];
     }

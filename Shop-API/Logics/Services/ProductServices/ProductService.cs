@@ -230,7 +230,7 @@ namespace Shop_API.Logics.Services.ProductServices
             return await GetRequiredDtoAsync(product.Id, cancellationToken);
         }
 
-        public async Task<PagedResult<ProductListDto>> GetPagedAsync(int page, int pageSize, string? search, int? brandId, int? categoryId, bool? isActive, CancellationToken cancellationToken = default)
+        public async Task<PagedResult<ProductListDto>> GetPagedAsync(int page, int pageSize, string? search, int? brandId, int? categoryId, bool? isActive, ProductType? type, CancellationToken cancellationToken = default)
         {
             if (page < 1)
             {
@@ -266,6 +266,16 @@ namespace Shop_API.Logics.Services.ProductServices
             if (isActive.HasValue)
             {
                 query = query.Where(p => p.IsActive == isActive.Value);
+            }
+
+            if (type.HasValue)
+            {
+                if (!Enum.IsDefined(type.Value))
+                {
+                    throw new ArgumentException("نوع محصول معتبر نیست.");
+                }
+
+                query = query.Where(p => p.Type == type.Value);
             }
 
             if (categoryId.HasValue)

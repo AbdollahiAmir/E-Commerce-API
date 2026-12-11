@@ -5,6 +5,7 @@ using Shop_API.DTOs.MediaDTOs;
 using Shop_API.DTOs.ProductDTOs;
 using Shop_API.Exceptions;
 using Shop_API.Logics.IServices.IProductServices;
+using Shop_API.Models.ProductModels;
 
 namespace Shop_API.Controllers.ProductControllers
 {
@@ -30,9 +31,9 @@ namespace Shop_API.Controllers.ProductControllers
 
         [HttpGet]
         [HasPermission(Permissions.ProductRead)]
-        public async Task<ActionResult<PagedResult<ProductListDto>>> GetPaged([FromQuery] int page = 1, [FromQuery] int pageSize = 20, [FromQuery] string? search = null, [FromQuery] int? brandId = null, [FromQuery] int? categoryId = null, [FromQuery] bool? isActive = null, CancellationToken cancellationToken = default)
+        public async Task<ActionResult<PagedResult<ProductListDto>>> GetPaged([FromQuery] int page = 1, [FromQuery] int pageSize = 20, [FromQuery] string? search = null, [FromQuery] int? brandId = null, [FromQuery] int? categoryId = null, [FromQuery] bool? isActive = null, [FromQuery] ProductType? type = null, CancellationToken cancellationToken = default)
         {
-            var result = await _productService.GetPagedAsync(page, pageSize, search, brandId, categoryId, isActive, cancellationToken);
+            var result = await _productService.GetPagedAsync(page, pageSize, search, brandId, categoryId, isActive, type, cancellationToken);
 
             return Ok(result);
         }

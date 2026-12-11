@@ -77,6 +77,7 @@ public static class ServiceRegistrationExtensions
         services.AddScoped<IReportService, ReportService>();
         services.AddScoped<IAuditService, AuditService>();
         services.AddScoped<ISecurityService, SecurityService>();
+        services.AddScoped<IDashboardShortcutService, DashboardShortcutService>();
         services.AddScoped<IPageViewService, PageViewService>();
         services.AddScoped<IStoreService, StoreService>();
         services.AddScoped<IReturnService, ReturnService>();

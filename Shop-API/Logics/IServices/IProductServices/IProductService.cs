@@ -1,5 +1,6 @@
 ﻿using Shop_API.DTOs.MediaDTOs;
 using Shop_API.DTOs.ProductDTOs;
+using Shop_API.Models.ProductModels;
 
 namespace Shop_API.Logics.IServices.IProductServices
 {
@@ -7,7 +8,7 @@ namespace Shop_API.Logics.IServices.IProductServices
     {
         Task<ProductDto> CreateAsync(CreateProductDto dto, CancellationToken cancellationToken = default);
 
-        Task<PagedResult<ProductListDto>> GetPagedAsync(int page, int pageSize, string? search, int? brandId, int? categoryId, bool? isActive, CancellationToken cancellationToken = default);
+        Task<PagedResult<ProductListDto>> GetPagedAsync(int page, int pageSize, string? search, int? brandId, int? categoryId, bool? isActive, ProductType? type, CancellationToken cancellationToken = default);
 
         Task<ProductDto?> GetByIdAsync(int id, CancellationToken cancellationToken = default);
 
