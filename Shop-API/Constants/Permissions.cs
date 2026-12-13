@@ -84,6 +84,18 @@
             public const string Manage = "seo.manage";
         }
 
+        public static class Pages
+        {
+            public const string View = "pages.view";
+            public const string Manage = "pages.manage";
+        }
+
+        public static class Contact
+        {
+            public const string View = "contact.view";
+            public const string Manage = "contact.manage";
+        }
+
         public static class Users
         {
             public const string View = "users.view";
@@ -117,7 +129,9 @@
             [Orders.View] = [Orders.Manage],
             [Discounts.View] = [Discounts.Manage],
             [Users.View] = [Users.Manage],
-            [Security.View] = [Security.Sessions]
+            [Security.View] = [Security.Sessions],
+            [Pages.View] = [Pages.Manage],
+            [Contact.View] = [Contact.Manage]
         };
 
         public static bool IsSatisfied(ICollection<string> held, string required)
@@ -188,6 +202,12 @@
             new(Settings.Manage, "مدیریت تنظیمات سایت", "تنظیمات", true),
 
             new(Seo.Manage, "مدیریت سئو (مشاهده‌ی همه‌ی محتوا و ویرایش فقط فیلدهای سئو)", "سئو"),
+
+            new(Pages.View, "مشاهده‌ی صفحه‌های سفارشی", "صفحه‌ساز"),
+            new(Pages.Manage, "مدیریت صفحه‌های سفارشی (ساخت، ویرایش، انتشار و حذف؛ شامل مشاهده)", "صفحه‌ساز"),
+
+            new(Contact.View, "مشاهده‌ی پیام‌های فرم تماس", "پیام‌های تماس"),
+            new(Contact.Manage, "مدیریت پیام‌های فرم تماس (علامت‌گذاری و حذف؛ شامل مشاهده)", "پیام‌های تماس"),
 
             new(Users.View, "مشاهده‌ی کاربران", "کاربران و نقش‌ها"),
             new(Users.Manage, "مدیریت کاربران و نقش‌ها (شامل مشاهده)", "کاربران و نقش‌ها")

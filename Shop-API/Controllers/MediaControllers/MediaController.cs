@@ -1,5 +1,6 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Shop_API.Authorization;
 using Shop_API.Constants;
 using Shop_API.DTOs.MediaDTOs;
@@ -21,6 +22,7 @@ namespace Shop_API.Controllers.MediaControllers
 
         [HttpPost]
         [HasPermission(Permissions.MediaPicker)]
+        [EnableRateLimiting(RateLimitPolicies.Uploads)]
         [Consumes("multipart/form-data")]
         [RequestSizeLimit(10485760)]
         public async Task<ActionResult<MediaUploadDto>> Upload([FromForm] MediaUploadRequestDto request, CancellationToken cancellationToken)
@@ -60,7 +62,8 @@ namespace Shop_API.Controllers.MediaControllers
             var result = await _mediaService.OpenAsync(id, thumbnail, cancellationToken)
                 ?? throw new NotFoundException("فایل تصویر یافت نشد.");
 
-            Response.Headers.CacheControl = "public,max-age=86400";
+            Response.Headers.CacheControl = "public,max-age=31536000,immutable";
+            Response.Headers["X-Content-Type-Options"] = "nosniff";
 
             return File(result.Stream, result.ContentType);
         }

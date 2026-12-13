@@ -1,0 +1,270 @@
+﻿using System.Text.Json.Serialization;
+
+namespace Shop_API.DTOs.PageDTOs
+{
+    public enum ButtonVariant { Primary, Secondary, Outline }
+
+    public enum BlockAlign { Start, Center, End }
+
+    public enum ImageSide { Start, End }
+
+    public enum SpacerSize { Small, Medium, Large }
+
+    public enum DividerStyle { Line, Dotted }
+
+    public enum VideoProvider { Aparat, Youtube }
+
+    public enum ProductListMode { Featured, Category, Latest }
+
+    public class PageDocument
+    {
+        public int Version { get; set; } = 1;
+
+        public List<PageBlock> Blocks { get; set; } = [];
+    }
+
+    [JsonPolymorphic(TypeDiscriminatorPropertyName = "type")]
+    [JsonDerivedType(typeof(HeroBlock), "hero")]
+    [JsonDerivedType(typeof(RichTextBlock), "richText")]
+    [JsonDerivedType(typeof(ImageBlock), "image")]
+    [JsonDerivedType(typeof(ImageTextBlock), "imageText")]
+    [JsonDerivedType(typeof(CtaBlock), "cta")]
+    [JsonDerivedType(typeof(ContactInfoBlock), "contactInfo")]
+    [JsonDerivedType(typeof(ContactFormBlock), "contactForm")]
+    [JsonDerivedType(typeof(FaqBlock), "faq")]
+    [JsonDerivedType(typeof(ColumnsBlock), "columns")]
+    [JsonDerivedType(typeof(GalleryBlock), "gallery")]
+    [JsonDerivedType(typeof(FeaturesBlock), "features")]
+    [JsonDerivedType(typeof(MapBlock), "map")]
+    [JsonDerivedType(typeof(VideoEmbedBlock), "videoEmbed")]
+    [JsonDerivedType(typeof(ProductListBlock), "productList")]
+    [JsonDerivedType(typeof(DividerBlock), "divider")]
+    [JsonDerivedType(typeof(SpacerBlock), "spacer")]
+    public abstract class PageBlock
+    {
+        public string Id { get; set; } = string.Empty;
+    }
+
+    public class ImageRef
+    {
+        public Guid MediaId { get; set; }
+
+        public string? Alt { get; set; }
+
+        public string? Url { get; set; }
+    }
+
+    public class ButtonProps
+    {
+        public string? Label { get; set; }
+
+        public string? Url { get; set; }
+
+        public ButtonVariant Variant { get; set; } = ButtonVariant.Primary;
+    }
+
+    public class HeroProps
+    {
+        public string? Title { get; set; }
+
+        public string? Subtitle { get; set; }
+
+        public ButtonProps? Button { get; set; }
+
+        public ImageRef? Image { get; set; }
+
+        public BlockAlign Align { get; set; } = BlockAlign.Center;
+    }
+
+    public class HeroBlock : PageBlock { public HeroProps Props { get; set; } = new(); }
+
+    public class RichTextProps
+    {
+        public string? Html { get; set; }
+    }
+
+    public class RichTextBlock : PageBlock { public RichTextProps Props { get; set; } = new(); }
+
+    public class ImageProps
+    {
+        public ImageRef? Image { get; set; }
+
+        public string? Caption { get; set; }
+
+        public string? LinkUrl { get; set; }
+    }
+
+    public class ImageBlock : PageBlock { public ImageProps Props { get; set; } = new(); }
+
+    public class ImageTextProps
+    {
+        public ImageRef? Image { get; set; }
+
+        public ImageSide ImageSide { get; set; } = ImageSide.Start;
+
+        public string? Html { get; set; }
+
+        public ButtonProps? Button { get; set; }
+    }
+
+    public class ImageTextBlock : PageBlock { public ImageTextProps Props { get; set; } = new(); }
+
+    public class CtaProps
+    {
+        public string? Title { get; set; }
+
+        public string? Text { get; set; }
+
+        public ButtonProps? Button { get; set; }
+
+        public string Background { get; set; } = "primary";
+    }
+
+    public class CtaBlock : PageBlock { public CtaProps Props { get; set; } = new(); }
+
+    public class ContactInfoProps
+    {
+        public string? Title { get; set; }
+
+        public string? Address { get; set; }
+
+        public List<string> Phones { get; set; } = [];
+
+        public string? Email { get; set; }
+
+        public string? WorkingHours { get; set; }
+    }
+
+    public class ContactInfoBlock : PageBlock { public ContactInfoProps Props { get; set; } = new(); }
+
+    public class ContactFormProps
+    {
+        public string? Title { get; set; }
+
+        public string? Description { get; set; }
+
+        public string? SubmitLabel { get; set; }
+
+        public string? SuccessMessage { get; set; }
+
+        public bool ShowPhone { get; set; } = true;
+
+        public bool ShowSubject { get; set; } = true;
+    }
+
+    public class ContactFormBlock : PageBlock { public ContactFormProps Props { get; set; } = new(); }
+
+    public class FaqItem
+    {
+        public string? Question { get; set; }
+
+        public string? Answer { get; set; }
+    }
+
+    public class FaqProps
+    {
+        public string? Title { get; set; }
+
+        public List<FaqItem> Items { get; set; } = [];
+    }
+
+    public class FaqBlock : PageBlock { public FaqProps Props { get; set; } = new(); }
+
+    public class ColumnItem
+    {
+        public List<PageBlock> Blocks { get; set; } = [];
+    }
+
+    public class ColumnsProps
+    {
+        public List<ColumnItem> Columns { get; set; } = [];
+    }
+
+    public class ColumnsBlock : PageBlock { public ColumnsProps Props { get; set; } = new(); }
+
+    public class GalleryProps
+    {
+        public List<ImageRef> Images { get; set; } = [];
+
+        public int Columns { get; set; } = 3;
+    }
+
+    public class GalleryBlock : PageBlock { public GalleryProps Props { get; set; } = new(); }
+
+    public class FeatureItem
+    {
+        public string? Icon { get; set; }
+
+        public string? Title { get; set; }
+
+        public string? Text { get; set; }
+    }
+
+    public class FeaturesProps
+    {
+        public string? Title { get; set; }
+
+        public int Columns { get; set; } = 3;
+
+        public List<FeatureItem> Items { get; set; } = [];
+    }
+
+    public class FeaturesBlock : PageBlock { public FeaturesProps Props { get; set; } = new(); }
+
+    public class MapProps
+    {
+        public string? Title { get; set; }
+
+        public double Lat { get; set; }
+
+        public double Lng { get; set; }
+
+        public int Zoom { get; set; } = 15;
+
+        public string? EmbedUrl { get; set; }
+    }
+
+    public class MapBlock : PageBlock { public MapProps Props { get; set; } = new(); }
+
+    public class VideoEmbedProps
+    {
+        public string? Title { get; set; }
+
+        public VideoProvider Provider { get; set; } = VideoProvider.Aparat;
+
+        public string? VideoId { get; set; }
+
+        public string? EmbedUrl { get; set; }
+    }
+
+    public class VideoEmbedBlock : PageBlock { public VideoEmbedProps Props { get; set; } = new(); }
+
+    public class ProductListProps
+    {
+        public string? Title { get; set; }
+
+        public ProductListMode Mode { get; set; } = ProductListMode.Latest;
+
+        public List<int> ProductIds { get; set; } = [];
+
+        public int? CategoryId { get; set; }
+
+        public int Count { get; set; } = 8;
+    }
+
+    public class ProductListBlock : PageBlock { public ProductListProps Props { get; set; } = new(); }
+
+    public class DividerProps
+    {
+        public DividerStyle Style { get; set; } = DividerStyle.Line;
+    }
+
+    public class DividerBlock : PageBlock { public DividerProps Props { get; set; } = new(); }
+
+    public class SpacerProps
+    {
+        public SpacerSize Size { get; set; } = SpacerSize.Medium;
+    }
+
+    public class SpacerBlock : PageBlock { public SpacerProps Props { get; set; } = new(); }
+}

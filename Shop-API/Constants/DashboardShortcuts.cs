@@ -25,6 +25,8 @@
             new("menu.media", "مدیاسنتر", "محتوا", ShortcutKind.Menu, Permissions.MediaPicker),
             new("menu.files", "فایل‌منیجر", "محتوا", ShortcutKind.Menu, Permissions.FilePicker),
             new("menu.seo", "سئو", "محتوا", ShortcutKind.Menu, Permissions.SeoRead),
+            new("menu.pages", "صفحه‌ساز", "محتوا", ShortcutKind.Menu, Permissions.Pages.View),
+            new("menu.contact-messages", "پیام‌های تماس", "محتوا", ShortcutKind.Menu, Permissions.Contact.View),
             new("menu.users", "کاربران", "کاربران", ShortcutKind.Menu, Permissions.Users.View),
             new("menu.roles", "نقش‌ها و مجوزها", "کاربران", ShortcutKind.Menu, Permissions.Users.Manage),
             new("menu.security", "امنیت و نشست‌ها", "کاربران", ShortcutKind.Menu, Permissions.Security.View),

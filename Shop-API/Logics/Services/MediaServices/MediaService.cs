@@ -65,7 +65,7 @@ namespace Shop_API.Logics.Services.MediaServices
                     m.ProductVariantImages.Any() ||
                     m.ProductImages.Any() ||
                     m.BlogCovers.Any() ||
-                    m.BlogPostImages.Any() ||
+                    m.BlogPostImages.Any() || m.PageImages.Any() ||
                     m.SiteLogos.Any() ||
                     m.SiteFavicons.Any()
                 ),
@@ -222,6 +222,7 @@ namespace Shop_API.Logics.Services.MediaServices
                 return;
             }
 
+            // مقدار واقعی دیتابیس لازم است، نه نمونه‌ی تغییرکرده‌ی داخل ChangeTracker
             var media = await _context.Media
                 .AsNoTracking()
                 .FirstOrDefaultAsync(
@@ -312,6 +313,7 @@ namespace Shop_API.Logics.Services.MediaServices
 
             var storageKey = $"{storageFolder}/{mediaId:N}.webp";
 
+            // ابتدا رزرو رکورد در دیتابیس
             var media = new Media
             {
                 Id = mediaId,
@@ -330,12 +332,14 @@ namespace Shop_API.Logics.Services.MediaServices
 
             try
             {
+                // ذخیره فایل با نام قطعی مبتنی بر MediaId
                 var saved = await _imageService.SaveAsync(
                     image,
                     storageFolder,
                     mediaId,
                     cancellationToken);
 
+                // فعال‌سازی رکورد بعد از ذخیره کامل فایل
                 await using var transaction =
                     await _context.Database.BeginTransactionAsync(
                         cancellationToken);
@@ -402,6 +406,7 @@ namespace Shop_API.Logics.Services.MediaServices
                         mediaId);
                 }
 
+                // خطای ورودی کاربر یا لغو درخواست، خطای سرور نیست
                 var level = exception switch
                 {
                     ArgumentException => LogLevel.Warning,
@@ -469,7 +474,7 @@ namespace Shop_API.Logics.Services.MediaServices
                         m.ProductVariantImages.Any() ||
                         m.ProductImages.Any() ||
                         m.BlogCovers.Any() ||
-                        m.BlogPostImages.Any() ||
+                        m.BlogPostImages.Any() || m.PageImages.Any() ||
                         m.SiteLogos.Any() ||
                         m.SiteFavicons.Any()
                 })
@@ -598,7 +603,7 @@ namespace Shop_API.Logics.Services.MediaServices
                     !m.ProductVariantImages.Any() &&
                     !m.ProductImages.Any() &&
                     !m.BlogCovers.Any() &&
-                    !m.BlogPostImages.Any() &&
+                    !m.BlogPostImages.Any() && !m.PageImages.Any() &&
                     !m.SiteLogos.Any() &&
                     !m.SiteFavicons.Any())
                 .OrderBy(m => m.CreatedAt)

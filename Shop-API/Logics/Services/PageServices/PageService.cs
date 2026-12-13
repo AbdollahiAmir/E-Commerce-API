@@ -1,0 +1,503 @@
+﻿using Microsoft.Data.SqlClient;
+using Microsoft.EntityFrameworkCore;
+using Shop_API.Constants;
+using Shop_API.Data;
+using Shop_API.DTOs.MediaDTOs;
+using Shop_API.DTOs.PageDTOs;
+using Shop_API.Exceptions;
+using Shop_API.Logics.Helpers;
+using Shop_API.Logics.IServices.IMediaServices;
+using Shop_API.Logics.IServices.IPageServices;
+using Shop_API.Models.PageModels;
+
+namespace Shop_API.Logics.Services.PageServices
+{
+    public class PageService : IPageService
+    {
+        private const string NotFoundMessage = "صفحه‌ی مورد نظر یافت نشد.";
+
+        private readonly AppDbContext _context;
+        private readonly IMediaService _mediaService;
+
+        public PageService(AppDbContext context, IMediaService mediaService)
+        {
+            _context = context;
+            _mediaService = mediaService;
+        }
+
+        private sealed record Prepared(
+            string Title,
+            string? SeoTitle,
+            string? SeoDescription,
+            Guid? OgImageMediaId,
+            ProcessedContent Content,
+            HashSet<Guid> MediaIds);
+
+        private static string? Clean(string? value, int max, string field)
+        {
+            var text = value?.Trim();
+
+            if (string.IsNullOrEmpty(text))
+            {
+                return null;
+            }
+
+            if (text.Length > max || text.Any(char.IsControl))
+            {
+                throw new ArgumentException($"فیلد «{field}» معتبر نیست یا بیش از {max} نویسه است.");
+            }
+
+            return text;
+        }
+
+        private async Task<Prepared> PrepareAsync(SavePageDto dto, CancellationToken cancellationToken)
+        {
+            var title = Clean(dto.Title, 150, "عنوان") ?? throw new ArgumentException("عنوان صفحه الزامی است.");
+
+            if (dto.Content.ValueKind is System.Text.Json.JsonValueKind.Undefined or System.Text.Json.JsonValueKind.Null)
+            {
+                throw new ArgumentException("محتوای صفحه الزامی است.");
+            }
+
+            var content = PageContentProcessor.Process(dto.Content);
+
+            if (content.ProductIds.Count > 0)
+            {
+                var ids = content.ProductIds.ToList();
+
+                if (await _context.Products.CountAsync(p => ids.Contains(p.Id), cancellationToken) != ids.Count)
+                {
+                    throw new ArgumentException("یک یا چند محصول انتخاب‌شده در بلوک‌ها وجود ندارند.");
+                }
+            }
+
+            if (content.CategoryIds.Count > 0)
+            {
+                var ids = content.CategoryIds.ToList();
+
+                if (await _context.Categories.CountAsync(c => ids.Contains(c.Id), cancellationToken) != ids.Count)
+                {
+                    throw new ArgumentException("یک یا چند دسته‌بندی انتخاب‌شده در بلوک‌ها وجود ندارند.");
+                }
+            }
+
+            var media = new HashSet<Guid>(content.MediaIds);
+
+            if (dto.OgImageMediaId.HasValue)
+            {
+                media.Add(dto.OgImageMediaId.Value);
+            }
+
+            return new Prepared(
+                title,
+                Clean(dto.SeoTitle, 200, "عنوان سئو"),
+                Clean(dto.SeoDescription, 320, "توضیح سئو"),
+                dto.OgImageMediaId,
+                content,
+                media);
+        }
+
+        private async Task EnsureMediaAsync(IEnumerable<Guid> mediaIds, CancellationToken cancellationToken)
+        {
+            foreach (var mediaId in mediaIds.Distinct().OrderBy(m => m))
+            {
+                await MediaLockHelper.EnsureAvailableAsync(_context, mediaId, cancellationToken);
+            }
+        }
+
+        private Task<bool> SlugTakenAsync(string slug, int exceptId, CancellationToken cancellationToken)
+        {
+            return _context.Pages.AnyAsync(p => p.Slug == slug && p.Id != exceptId, cancellationToken);
+        }
+
+        private async Task LockAsync(int id, CancellationToken cancellationToken)
+        {
+            var locked = await _context.Database
+                .SqlQuery<int>($"SELECT [Id] AS [Value] FROM [Pages] WITH (UPDLOCK, ROWLOCK) WHERE [Id] = {id}")
+                .ToListAsync(cancellationToken);
+
+            if (locked.Count == 0)
+            {
+                throw new NotFoundException(NotFoundMessage);
+            }
+        }
+
+        private async Task SaveAsync(CancellationToken cancellationToken)
+        {
+            try
+            {
+                await _context.SaveChangesAsync(cancellationToken);
+            }
+            catch (DbUpdateException exception) when (exception.GetBaseException() is SqlException { Number: 2601 or 2627 })
+            {
+                throw new ConflictException("این نشانی (Slug) قبلاً برای صفحه‌ی دیگری استفاده شده است.");
+            }
+        }
+
+        private async Task<string> ResolveSlugForCreateAsync(string? requested, string title, CancellationToken cancellationToken)
+        {
+            if (!string.IsNullOrWhiteSpace(requested))
+            {
+                var slug = PageSlugHelper.RequireValid(requested);
+
+                return PageSlugHelper.EnsureNotTaken(slug, await SlugTakenAsync(slug, 0, cancellationToken));
+            }
+
+            var baseSlug = PageSlugHelper.Normalize(title);
+
+            if (baseSlug.Length < PageSlugHelper.MinLength)
+            {
+                throw new ArgumentException("امکان ساخت نشانی (Slug) از عنوان وجود ندارد. نشانی را دستی وارد کنید.");
+            }
+
+            return await SlugHelper.GenerateUniqueAsync(
+                null,
+                baseSlug,
+                async candidate => ReservedSlugs.IsReserved(candidate) || await SlugTakenAsync(candidate, 0, cancellationToken),
+                PageSlugHelper.MaxLength);
+        }
+
+        public async Task<AdminPageDto> CreateAsync(int actorId, SavePageDto dto, CancellationToken cancellationToken = default)
+        {
+            var prepared = await PrepareAsync(dto, cancellationToken);
+
+            int id;
+
+            await using (var transaction = await _context.Database.BeginTransactionAsync(cancellationToken))
+            {
+                await EnsureMediaAsync(prepared.MediaIds, cancellationToken);
+
+                var slug = await ResolveSlugForCreateAsync(dto.Slug, prepared.Title, cancellationToken);
+
+                var page = new Page
+                {
+                    Slug = slug,
+                    Title = prepared.Title,
+                    Status = PageStatus.Draft,
+                    SeoTitle = prepared.SeoTitle,
+                    SeoDescription = prepared.SeoDescription,
+                    OgImageMediaId = prepared.OgImageMediaId,
+                    ContentJson = prepared.Content.Json,
+                    ShowInHeader = dto.ShowInHeader,
+                    ShowInFooter = dto.ShowInFooter,
+                    MenuOrder = dto.MenuOrder,
+                    CreatedAt = DateTime.UtcNow,
+                    CreatedByUserId = actorId,
+                    UpdatedByUserId = actorId,
+                    Images = prepared.MediaIds.Select(m => new PageImage { MediaId = m }).ToList()
+                };
+
+                _context.Pages.Add(page);
+
+                await SaveAsync(cancellationToken);
+
+                await transaction.CommitAsync(cancellationToken);
+
+                id = page.Id;
+            }
+
+            return await GetByIdAsync(id, cancellationToken);
+        }
+
+        public async Task<AdminPageDto> EditAsync(int actorId, int id, EditPageDto dto, CancellationToken cancellationToken = default)
+        {
+            var prepared = await PrepareAsync(dto, cancellationToken);
+
+            List<Guid> removed;
+
+            await using (var transaction = await _context.Database.BeginTransactionAsync(cancellationToken))
+            {
+                await LockAsync(id, cancellationToken);
+
+                var page = await _context.Pages.Include(p => p.Images).FirstAsync(p => p.Id == id, cancellationToken);
+
+                RowVersionGuard.EnsureCurrent(page.RowVersion, dto.RowVersion);
+
+                var oldMedia = page.Images.Select(i => i.MediaId).ToHashSet();
+
+                await EnsureMediaAsync(prepared.MediaIds.Where(m => !oldMedia.Contains(m)), cancellationToken);
+
+                if (!string.IsNullOrWhiteSpace(dto.Slug))
+                {
+                    var slug = PageSlugHelper.RequireValid(dto.Slug);
+
+                    if (slug != page.Slug)
+                    {
+                        PageSlugHelper.EnsureNotTaken(slug, await SlugTakenAsync(slug, id, cancellationToken));
+
+                        page.Slug = slug;
+                    }
+                }
+
+                page.Title = prepared.Title;
+                page.SeoTitle = prepared.SeoTitle;
+                page.SeoDescription = prepared.SeoDescription;
+                page.OgImageMediaId = prepared.OgImageMediaId;
+                page.ContentJson = prepared.Content.Json;
+                page.ShowInHeader = dto.ShowInHeader;
+                page.ShowInFooter = dto.ShowInFooter;
+                page.MenuOrder = dto.MenuOrder;
+                page.UpdatedAt = DateTime.UtcNow;
+                page.UpdatedByUserId = actorId;
+
+                foreach (var image in page.Images.Where(i => !prepared.MediaIds.Contains(i.MediaId)).ToList())
+                {
+                    page.Images.Remove(image);
+                }
+
+                foreach (var mediaId in prepared.MediaIds.Where(m => !oldMedia.Contains(m)))
+                {
+                    page.Images.Add(new PageImage { MediaId = mediaId });
+                }
+
+                await SaveAsync(cancellationToken);
+
+                await transaction.CommitAsync(cancellationToken);
+
+                removed = oldMedia.Where(m => !prepared.MediaIds.Contains(m)).ToList();
+            }
+
+            if (removed.Count > 0)
+            {
+                await _mediaService.DeleteIfUnusedAsync(removed);
+            }
+
+            return await GetByIdAsync(id, cancellationToken);
+        }
+
+        public async Task<AdminPageDto> SetPublishedAsync(int actorId, int id, bool publish, byte[]? rowVersion, CancellationToken cancellationToken = default)
+        {
+            await using (var transaction = await _context.Database.BeginTransactionAsync(cancellationToken))
+            {
+                await LockAsync(id, cancellationToken);
+
+                var page = await _context.Pages.FirstAsync(p => p.Id == id, cancellationToken);
+
+                if (rowVersion != null)
+                {
+                    RowVersionGuard.EnsureCurrent(page.RowVersion, rowVersion);
+                }
+
+                var now = DateTime.UtcNow;
+
+                if (publish)
+                {
+                    page.Status = PageStatus.Published;
+
+                    page.PublishedAt ??= now;
+                }
+                else
+                {
+                    page.Status = PageStatus.Draft;
+                }
+
+                page.UpdatedAt = now;
+                page.UpdatedByUserId = actorId;
+
+                await SaveAsync(cancellationToken);
+
+                await transaction.CommitAsync(cancellationToken);
+            }
+
+            return await GetByIdAsync(id, cancellationToken);
+        }
+
+        public async Task DeleteAsync(int id, CancellationToken cancellationToken = default)
+        {
+            List<Guid> mediaIds;
+
+            await using (var transaction = await _context.Database.BeginTransactionAsync(cancellationToken))
+            {
+                await LockAsync(id, cancellationToken);
+
+                var page = await _context.Pages.Include(p => p.Images).FirstAsync(p => p.Id == id, cancellationToken);
+
+                mediaIds = page.Images.Select(i => i.MediaId).ToList();
+
+                _context.Pages.Remove(page);
+
+                await _context.SaveChangesAsync(cancellationToken);
+
+                await transaction.CommitAsync(cancellationToken);
+            }
+
+            if (mediaIds.Count > 0)
+            {
+                await _mediaService.DeleteIfUnusedAsync(mediaIds);
+            }
+        }
+
+        public async Task<PagedResult<AdminPageListDto>> GetPagedAsync(int page, int pageSize, string? search, string? status, CancellationToken cancellationToken = default)
+        {
+            var skip = ShopHelpers.ToSkip(page, pageSize);
+
+            var query = _context.Pages.AsNoTracking().AsQueryable();
+
+            if (!string.IsNullOrWhiteSpace(status))
+            {
+                if (!Enum.TryParse<PageStatus>(status.Trim(), true, out var parsed) || !Enum.IsDefined(parsed))
+                {
+                    throw new ArgumentException("وضعیت باید draft یا published باشد.");
+                }
+
+                query = query.Where(p => p.Status == parsed);
+            }
+
+            var term = search?.Trim();
+
+            if (!string.IsNullOrEmpty(term))
+            {
+                query = query.Where(p => p.Title.Contains(term) || p.Slug.Contains(term));
+            }
+
+            var totalCount = await query.CountAsync(cancellationToken);
+
+            var rows = await query
+                .OrderByDescending(p => p.UpdatedAt ?? p.CreatedAt)
+                .ThenByDescending(p => p.Id)
+                .Skip(skip)
+                .Take(pageSize)
+                .ToListAsync(cancellationToken);
+
+            return new PagedResult<AdminPageListDto>
+            {
+                Items = rows.Select(ToListDto).ToList(),
+                Page = page,
+                PageSize = pageSize,
+                TotalCount = totalCount
+            };
+        }
+
+        private static AdminPageListDto ToListDto(Page p) => new()
+        {
+            Id = p.Id,
+            Slug = p.Slug,
+            Title = p.Title,
+            Status = p.Status == PageStatus.Published ? "published" : "draft",
+            PublishedAt = p.PublishedAt,
+            ShowInHeader = p.ShowInHeader,
+            ShowInFooter = p.ShowInFooter,
+            MenuOrder = p.MenuOrder,
+            CreatedAt = p.CreatedAt,
+            UpdatedAt = p.UpdatedAt
+        };
+
+        public async Task<AdminPageDto> GetByIdAsync(int id, CancellationToken cancellationToken = default)
+        {
+            var row = await _context.Pages
+                .AsNoTracking()
+                .Where(p => p.Id == id)
+                .Select(p => new
+                {
+                    Page = p,
+                    UpdatedByName = _context.Users.Where(u => u.Id == p.UpdatedByUserId).Select(u => u.FullName).FirstOrDefault()
+                })
+                .FirstOrDefaultAsync(cancellationToken)
+                ?? throw new NotFoundException(NotFoundMessage);
+
+            var entity = row.Page;
+
+            return new AdminPageDto
+            {
+                Id = entity.Id,
+                Slug = entity.Slug,
+                Title = entity.Title,
+                Status = entity.Status == PageStatus.Published ? "published" : "draft",
+                PublishedAt = entity.PublishedAt,
+                ShowInHeader = entity.ShowInHeader,
+                ShowInFooter = entity.ShowInFooter,
+                MenuOrder = entity.MenuOrder,
+                CreatedAt = entity.CreatedAt,
+                UpdatedAt = entity.UpdatedAt,
+                SeoTitle = entity.SeoTitle,
+                SeoDescription = entity.SeoDescription,
+                OgImageMediaId = entity.OgImageMediaId,
+                OgImageUrl = entity.OgImageMediaId.HasValue ? PageContentProcessor.MediaUrl(entity.OgImageMediaId.Value) : null,
+                Content = PageContentProcessor.Render(entity.ContentJson),
+                UpdatedByUserId = entity.UpdatedByUserId,
+                UpdatedByName = row.UpdatedByName,
+                RowVersion = entity.RowVersion
+            };
+        }
+
+        public async Task<PublicPageResultDto> GetPublicAsync(string slug, string? ifNoneMatch, CancellationToken cancellationToken = default)
+        {
+            var normalized = PageSlugHelper.Normalize(slug);
+
+            var stamp = await _context.Pages
+                .AsNoTracking()
+                .Where(p => p.Slug == normalized && p.Status == PageStatus.Published)
+                .Select(p => new { p.Id, Updated = p.UpdatedAt ?? p.CreatedAt })
+                .FirstOrDefaultAsync(cancellationToken)
+                ?? throw new NotFoundException(NotFoundMessage);
+
+            var etag = $"W/\"p{stamp.Id}-{stamp.Updated.Ticks}\"";
+
+            if (!string.IsNullOrEmpty(ifNoneMatch)
+                && ifNoneMatch.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Contains(etag))
+            {
+                return new PublicPageResultDto { ETag = etag, NotModified = true };
+            }
+
+            var page = await _context.Pages
+                .AsNoTracking()
+                .FirstOrDefaultAsync(p => p.Id == stamp.Id && p.Status == PageStatus.Published, cancellationToken)
+                ?? throw new NotFoundException(NotFoundMessage);
+
+            return new PublicPageResultDto
+            {
+                ETag = etag,
+                Page = new PublicPageDto
+                {
+                    Slug = page.Slug,
+                    Title = page.Title,
+                    SeoTitle = page.SeoTitle,
+                    SeoDescription = page.SeoDescription,
+                    OgImageUrl = page.OgImageMediaId.HasValue ? PageContentProcessor.MediaUrl(page.OgImageMediaId.Value) : null,
+                    PublishedAt = page.PublishedAt,
+                    UpdatedAt = page.UpdatedAt ?? page.CreatedAt,
+                    Content = PageContentProcessor.Render(page.ContentJson)
+                }
+            };
+        }
+
+        public async Task<List<PageSlugDto>> GetPublishedSlugsAsync(CancellationToken cancellationToken = default)
+        {
+            return await _context.Pages
+                .AsNoTracking()
+                .Where(p => p.Status == PageStatus.Published)
+                .OrderBy(p => p.Slug)
+                .Select(p => new PageSlugDto { Slug = p.Slug, UpdatedAt = p.UpdatedAt ?? p.CreatedAt })
+                .ToListAsync(cancellationToken);
+        }
+
+        public async Task<List<PageMenuItemDto>> GetMenuAsync(CancellationToken cancellationToken = default)
+        {
+            return await _context.Pages
+                .AsNoTracking()
+                .Where(p => p.Status == PageStatus.Published && (p.ShowInHeader || p.ShowInFooter))
+                .OrderBy(p => p.MenuOrder)
+                .ThenBy(p => p.Title)
+                .Select(p => new PageMenuItemDto
+                {
+                    Slug = p.Slug,
+                    Title = p.Title,
+                    ShowInHeader = p.ShowInHeader,
+                    ShowInFooter = p.ShowInFooter,
+                    MenuOrder = p.MenuOrder
+                })
+                .ToListAsync(cancellationToken);
+        }
+
+        public PageConfigDto GetConfig() => new()
+        {
+            ReservedSlugs = ReservedSlugs.All,
+            BlockTypes = PageContentProcessor.BlockTypes,
+            AllowedClasses = EditorOptions.AllowedClasses,
+            Palette = EditorOptions.Palette,
+            Icons = EditorOptions.Icons,
+            MaxBlocks = PageContentProcessor.MaxBlocks,
+            MaxContentBytes = PageContentProcessor.MaxBytes
+        };
+    }
+}

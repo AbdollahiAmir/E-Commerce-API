@@ -1,0 +1,694 @@
+﻿using Shop_API.Constants;
+using Shop_API.DTOs.PageDTOs;
+using System.Globalization;
+using System.Net.Mail;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using System.Text.RegularExpressions;
+
+namespace Shop_API.Logics.Helpers
+{
+    public sealed class ProcessedContent
+    {
+        public string Json { get; init; } = null!;
+
+        public HashSet<Guid> MediaIds { get; } = new();
+
+        public HashSet<int> ProductIds { get; } = new();
+
+        public HashSet<int> CategoryIds { get; } = new();
+    }
+
+    public static class PageContentProcessor
+    {
+        public const int MaxBlocks = 100;
+
+        public const int MaxBytes = 256 * 1024;
+
+        private const int MaxHtmlLength = 20000;
+
+        private static readonly Regex BlockId = new(@"^[A-Za-z0-9_-]{1,40}$", RegexOptions.Compiled);
+
+        private static readonly Regex PhonePattern = new(@"^[0-9\u06F0-\u06F9\u0660-\u0669+\-\s()]{3,30}$", RegexOptions.Compiled);
+
+        private static readonly Regex YoutubeId = new(@"^[A-Za-z0-9_-]{11}$", RegexOptions.Compiled);
+
+        private static readonly Regex AparatId = new(@"^[A-Za-z0-9]{3,20}$", RegexOptions.Compiled);
+
+        public static readonly IReadOnlyList<string> BlockTypes =
+        [
+            "hero", "richText", "image", "imageText", "cta", "contactInfo", "contactForm", "faq",
+            "columns", "gallery", "features", "map", "videoEmbed", "productList", "divider", "spacer"
+        ];
+
+        private static readonly Dictionary<Type, string> Labels = new()
+        {
+            [typeof(HeroBlock)] = "هیرو",
+            [typeof(RichTextBlock)] = "متن",
+            [typeof(ImageBlock)] = "تصویر",
+            [typeof(ImageTextBlock)] = "تصویر و متن",
+            [typeof(CtaBlock)] = "فراخوان اقدام",
+            [typeof(ContactInfoBlock)] = "اطلاعات تماس",
+            [typeof(ContactFormBlock)] = "فرم تماس",
+            [typeof(FaqBlock)] = "سؤالات متداول",
+            [typeof(ColumnsBlock)] = "ستون‌ها",
+            [typeof(GalleryBlock)] = "گالری",
+            [typeof(FeaturesBlock)] = "ویژگی‌ها",
+            [typeof(MapBlock)] = "نقشه",
+            [typeof(VideoEmbedBlock)] = "ویدیو",
+            [typeof(ProductListBlock)] = "فهرست محصولات",
+            [typeof(DividerBlock)] = "جداکننده",
+            [typeof(SpacerBlock)] = "فاصله"
+        };
+
+        public static readonly JsonSerializerOptions Options = BuildOptions();
+
+        private static JsonSerializerOptions BuildOptions()
+        {
+            var options = new JsonSerializerOptions(JsonSerializerDefaults.Web)
+            {
+                AllowOutOfOrderMetadataProperties = true,
+                UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
+                DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+                NumberHandling = JsonNumberHandling.Strict
+            };
+
+            options.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.CamelCase, false));
+
+            return options;
+        }
+
+        public static ProcessedContent Process(JsonElement content)
+        {
+            if (content.ValueKind != JsonValueKind.Object)
+            {
+                throw new ArgumentException("محتوای صفحه باید یک شیء JSON شامل version و blocks باشد.");
+            }
+
+            var raw = content.GetRawText();
+
+            if (Encoding.UTF8.GetByteCount(raw) > MaxBytes)
+            {
+                throw new ArgumentException($"حجم محتوای صفحه نباید بیشتر از {MaxBytes / 1024} کیلوبایت باشد.");
+            }
+
+            PageDocument document;
+
+            try
+            {
+                document = JsonSerializer.Deserialize<PageDocument>(raw, Options)
+                    ?? throw new ArgumentException("ساختار محتوای صفحه معتبر نیست.");
+            }
+            catch (JsonException)
+            {
+                throw new ArgumentException("ساختار محتوای صفحه معتبر نیست یا شامل نوع بلوک یا فیلد ناشناخته است.");
+            }
+
+            if (document.Version != 1)
+            {
+                throw new ArgumentException("نسخه‌ی محتوای صفحه (version) باید ۱ باشد.");
+            }
+
+            var context = new Context();
+
+            context.ValidateRoot(document);
+
+            var result = new ProcessedContent { Json = JsonSerializer.Serialize(document, Options) };
+
+            result.MediaIds.UnionWith(context.MediaIds);
+            result.ProductIds.UnionWith(context.ProductIds);
+            result.CategoryIds.UnionWith(context.CategoryIds);
+
+            if (Encoding.UTF8.GetByteCount(result.Json) > MaxBytes)
+            {
+                throw new ArgumentException($"حجم محتوای صفحه نباید بیشتر از {MaxBytes / 1024} کیلوبایت باشد.");
+            }
+
+            return result;
+        }
+
+        public static JsonElement Render(string storedJson)
+        {
+            var document = JsonSerializer.Deserialize<PageDocument>(storedJson, Options) ?? new PageDocument();
+
+            foreach (var block in Flatten(document.Blocks))
+            {
+                Decorate(block);
+            }
+
+            return JsonSerializer.SerializeToElement(document, Options);
+        }
+
+        public static string MediaUrl(Guid id) => $"/api/media/{id}/file";
+
+        private static IEnumerable<PageBlock> Flatten(IEnumerable<PageBlock> blocks)
+        {
+            foreach (var block in blocks)
+            {
+                yield return block;
+
+                if (block is ColumnsBlock columns)
+                {
+                    foreach (var child in Flatten(columns.Props.Columns.SelectMany(c => c.Blocks)))
+                    {
+                        yield return child;
+                    }
+                }
+            }
+        }
+
+        private static void Decorate(PageBlock block)
+        {
+            switch (block)
+            {
+                case HeroBlock b: Fill(b.Props.Image); break;
+                case ImageBlock b: Fill(b.Props.Image); break;
+                case ImageTextBlock b: Fill(b.Props.Image); break;
+                case GalleryBlock b: foreach (var image in b.Props.Images) { Fill(image); } break;
+                case MapBlock b: b.Props.EmbedUrl = BuildMapUrl(b.Props.Lat, b.Props.Lng, b.Props.Zoom); break;
+                case VideoEmbedBlock b: b.Props.EmbedUrl = BuildVideoUrl(b.Props.Provider, b.Props.VideoId ?? string.Empty); break;
+            }
+        }
+
+        private static void Fill(ImageRef? image)
+        {
+            if (image != null)
+            {
+                image.Url = MediaUrl(image.MediaId);
+            }
+        }
+
+        public static string BuildMapUrl(double lat, double lng, int zoom)
+        {
+            var lonSpan = 360d / Math.Pow(2, zoom);
+
+            var latSpan = lonSpan / 2;
+
+            string F(double value) => value.ToString("0.#####", CultureInfo.InvariantCulture);
+
+            var bbox = $"{F(Math.Max(-180, lng - lonSpan))},{F(Math.Max(-85, lat - latSpan))},{F(Math.Min(180, lng + lonSpan))},{F(Math.Min(85, lat + latSpan))}";
+
+            return $"https://www.openstreetmap.org/export/embed.html?bbox={bbox}&layer=mapnik&marker={F(lat)},{F(lng)}";
+        }
+
+        public static string BuildVideoUrl(VideoProvider provider, string videoId)
+        {
+            return provider switch
+            {
+                VideoProvider.Youtube => $"https://www.youtube-nocookie.com/embed/{videoId}",
+                _ => $"https://www.aparat.com/video/video/embed/videohash/{videoId}/vt/frame"
+            };
+        }
+
+        private sealed class Context
+        {
+            private readonly HashSet<string> _ids = new(StringComparer.Ordinal);
+
+            private int _count;
+
+            private string _label = string.Empty;
+
+            private int _index;
+
+            public HashSet<Guid> MediaIds { get; } = new();
+
+            public HashSet<int> ProductIds { get; } = new();
+
+            public HashSet<int> CategoryIds { get; } = new();
+
+            private ArgumentException Fail(string message) => new($"بلوک شماره {_index} («{_label}»): {message}");
+
+            public void ValidateRoot(PageDocument document)
+            {
+                document.Blocks ??= [];
+
+                var position = 0;
+
+                foreach (var block in document.Blocks)
+                {
+                    position++;
+
+                    _index = position;
+
+                    Validate(block, true);
+                }
+            }
+
+            private void Validate(PageBlock? block, bool topLevel)
+            {
+                if (block == null)
+                {
+                    throw Fail("بلوک خالی است.");
+                }
+
+                _label = Labels.TryGetValue(block.GetType(), out var label) ? label : block.GetType().Name;
+
+                if (++_count > MaxBlocks)
+                {
+                    throw new ArgumentException($"تعداد بلوک‌های صفحه (شامل بلوک‌های داخل ستون) نباید بیشتر از {MaxBlocks} باشد.");
+                }
+
+                if (string.IsNullOrWhiteSpace(block.Id))
+                {
+                    block.Id = "b" + Guid.NewGuid().ToString("N")[..12];
+                }
+
+                block.Id = block.Id.Trim();
+
+                if (!BlockId.IsMatch(block.Id))
+                {
+                    throw Fail("شناسه‌ی بلوک (id) معتبر نیست.");
+                }
+
+                if (!_ids.Add(block.Id))
+                {
+                    throw Fail("شناسه‌ی بلوک (id) تکراری است.");
+                }
+
+                switch (block)
+                {
+                    case HeroBlock b: Hero(b.Props ?? throw Fail("props الزامی است.")); break;
+                    case RichTextBlock b: b.Props ??= new(); b.Props.Html = Html(b.Props.Html, "متن", true); break;
+                    case ImageBlock b: Image(b.Props ?? throw Fail("props الزامی است.")); break;
+                    case ImageTextBlock b: ImageText(b.Props ?? throw Fail("props الزامی است.")); break;
+                    case CtaBlock b: Cta(b.Props ?? throw Fail("props الزامی است.")); break;
+                    case ContactInfoBlock b: ContactInfo(b.Props ?? throw Fail("props الزامی است.")); break;
+                    case ContactFormBlock b: ContactForm(b.Props ?? throw Fail("props الزامی است.")); break;
+                    case FaqBlock b: Faq(b.Props ?? throw Fail("props الزامی است.")); break;
+                    case ColumnsBlock b:
+                        if (!topLevel)
+                        {
+                            throw Fail("بلوک ستون‌ها را نمی‌توان داخل ستون قرار داد.");
+                        }
+
+                        Columns(b.Props ?? throw Fail("props الزامی است."));
+                        break;
+                    case GalleryBlock b: Gallery(b.Props ?? throw Fail("props الزامی است.")); break;
+                    case FeaturesBlock b: Features(b.Props ?? throw Fail("props الزامی است.")); break;
+                    case MapBlock b: Map(b.Props ?? throw Fail("props الزامی است.")); break;
+                    case VideoEmbedBlock b: Video(b.Props ?? throw Fail("props الزامی است.")); break;
+                    case ProductListBlock b: Products(b.Props ?? throw Fail("props الزامی است.")); break;
+                    case DividerBlock b: b.Props ??= new(); break;
+                    case SpacerBlock b: b.Props ??= new(); break;
+                    default: throw Fail("نوع بلوک پشتیبانی نمی‌شود.");
+                }
+            }
+
+            private string? Text(string? value, int max, string field, bool required = false, bool multiline = false)
+            {
+                var text = value?.Trim() ?? string.Empty;
+
+                if (text.Any(c => char.IsControl(c) && !(multiline && (c == '\n' || c == '\r'))))
+                {
+                    throw Fail($"فیلد «{field}» شامل نویسه‌ی غیرمجاز است.");
+                }
+
+                if (text.Length == 0)
+                {
+                    return required ? throw Fail($"فیلد «{field}» الزامی است.") : null;
+                }
+
+                if (text.Length > max)
+                {
+                    throw Fail($"فیلد «{field}» نباید بیشتر از {max} نویسه باشد.");
+                }
+
+                return text;
+            }
+
+            private string? Url(string? value, string field, bool required = false)
+            {
+                var text = value?.Trim() ?? string.Empty;
+
+                if (text.Length == 0)
+                {
+                    return required ? throw Fail($"فیلد «{field}» الزامی است.") : null;
+                }
+
+                if (text.Length > 500 || text.Any(c => char.IsControl(c) || char.IsWhiteSpace(c) || c == '\\'))
+                {
+                    throw Fail($"نشانی «{field}» معتبر نیست.");
+                }
+
+                var relative = text.StartsWith('/') && !text.StartsWith("//");
+
+                var secure = Uri.TryCreate(text, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps && !string.IsNullOrEmpty(uri.Host);
+
+                if (!relative && !secure)
+                {
+                    throw Fail($"نشانی «{field}» باید با https:// یا / شروع شود.");
+                }
+
+                return text;
+            }
+
+            private string? Html(string? value, string field, bool required)
+            {
+                if (string.IsNullOrWhiteSpace(value))
+                {
+                    return required ? throw Fail($"فیلد «{field}» الزامی است.") : null;
+                }
+
+                if (value.Length > MaxHtmlLength * 2)
+                {
+                    throw Fail($"فیلد «{field}» بیش از حد طولانی است.");
+                }
+
+                string clean;
+
+                try
+                {
+                    clean = HtmlContentSanitizer.Clean(value);
+                }
+                catch (ArgumentException exception)
+                {
+                    throw Fail(exception.Message);
+                }
+
+                if (clean.Length > MaxHtmlLength)
+                {
+                    throw Fail($"فیلد «{field}» نباید بیشتر از {MaxHtmlLength} نویسه (پس از پاک‌سازی) باشد.");
+                }
+
+                if (required && !HtmlContentSanitizer.HasVisibleContent(clean))
+                {
+                    throw Fail($"فیلد «{field}» الزامی است.");
+                }
+
+                foreach (var id in HtmlContentSanitizer.ExtractMediaIds(clean))
+                {
+                    MediaIds.Add(id);
+                }
+
+                return clean;
+            }
+
+            private ImageRef Image(ImageRef? image, string field = "تصویر")
+            {
+                if (image == null || image.MediaId == Guid.Empty)
+                {
+                    throw Fail($"{field} الزامی است.");
+                }
+
+                image.Alt = Text(image.Alt, 200, "متن جایگزین تصویر (alt)", true);
+
+                image.Url = null;
+
+                MediaIds.Add(image.MediaId);
+
+                return image;
+            }
+
+            private ButtonProps? Button(ButtonProps? button, bool required)
+            {
+                if (button == null || (string.IsNullOrWhiteSpace(button.Label) && string.IsNullOrWhiteSpace(button.Url)))
+                {
+                    return required ? throw Fail("دکمه الزامی است.") : null;
+                }
+
+                button.Label = Text(button.Label, 60, "عنوان دکمه", true);
+
+                button.Url = Url(button.Url, "نشانی دکمه", true);
+
+                return button;
+            }
+
+            private string Palette(string? token)
+            {
+                var value = string.IsNullOrWhiteSpace(token) ? "none" : token.Trim();
+
+                return EditorOptions.Palette.Contains(value) ? value : throw Fail("رنگ انتخاب‌شده در پالت سایت وجود ندارد.");
+            }
+
+            private void Hero(HeroProps p)
+            {
+                p.Title = Text(p.Title, 150, "عنوان", true);
+                p.Subtitle = Text(p.Subtitle, 300, "زیرعنوان", false, true);
+                p.Button = Button(p.Button, false);
+
+                if (p.Image != null)
+                {
+                    Image(p.Image);
+                }
+            }
+
+            private void Image(ImageProps p)
+            {
+                Image(p.Image);
+                p.Caption = Text(p.Caption, 200, "کپشن");
+                p.LinkUrl = Url(p.LinkUrl, "نشانی پیوند");
+            }
+
+            private void ImageText(ImageTextProps p)
+            {
+                Image(p.Image);
+                p.Html = Html(p.Html, "متن", true);
+                p.Button = Button(p.Button, false);
+            }
+
+            private void Cta(CtaProps p)
+            {
+                p.Title = Text(p.Title, 150, "عنوان", true);
+                p.Text = Text(p.Text, 400, "متن", false, true);
+                p.Button = Button(p.Button, true);
+                p.Background = Palette(p.Background);
+            }
+
+            private void ContactInfo(ContactInfoProps p)
+            {
+                p.Title = Text(p.Title, 100, "عنوان");
+                p.Address = Text(p.Address, 300, "آدرس", false, true);
+                p.WorkingHours = Text(p.WorkingHours, 200, "ساعت کاری", false, true);
+
+                p.Phones ??= [];
+
+                if (p.Phones.Count > 5)
+                {
+                    throw Fail("حداکثر ۵ شماره تلفن مجاز است.");
+                }
+
+                p.Phones = p.Phones.Select(x => Text(x, 30, "تلفن", true)!).ToList();
+
+                if (p.Phones.Any(x => !PhonePattern.IsMatch(x)))
+                {
+                    throw Fail("شماره تلفن معتبر نیست.");
+                }
+
+                var email = Text(p.Email, 150, "ایمیل");
+
+                if (email != null)
+                {
+                    try
+                    {
+                        var parsed = new MailAddress(email);
+
+                        if (parsed.Address != email || !parsed.Host.Contains('.'))
+                        {
+                            throw new FormatException();
+                        }
+                    }
+                    catch (FormatException)
+                    {
+                        throw Fail("ایمیل معتبر نیست.");
+                    }
+                }
+
+                p.Email = email;
+
+                if (p.Address == null && p.Phones.Count == 0 && p.Email == null && p.WorkingHours == null)
+                {
+                    throw Fail("حداقل یکی از فیلدهای آدرس، تلفن، ایمیل یا ساعت کاری را پر کنید.");
+                }
+            }
+
+            private void ContactForm(ContactFormProps p)
+            {
+                p.Title = Text(p.Title, 100, "عنوان");
+                p.Description = Text(p.Description, 300, "توضیح", false, true);
+                p.SubmitLabel = Text(p.SubmitLabel, 40, "عنوان دکمه‌ی ارسال") ?? "ارسال پیام";
+                p.SuccessMessage = Text(p.SuccessMessage, 200, "پیام موفقیت") ?? "پیام شما با موفقیت ارسال شد.";
+            }
+
+            private void Faq(FaqProps p)
+            {
+                p.Title = Text(p.Title, 100, "عنوان");
+
+                p.Items ??= [];
+
+                if (p.Items.Count is < 1 or > 30)
+                {
+                    throw Fail("تعداد پرسش‌ها باید بین ۱ تا ۳۰ باشد.");
+                }
+
+                foreach (var item in p.Items)
+                {
+                    item.Question = Text(item.Question, 200, "پرسش", true);
+                    item.Answer = Text(item.Answer, 2000, "پاسخ", true, true);
+                }
+            }
+
+            private void Columns(ColumnsProps p)
+            {
+                p.Columns ??= [];
+
+                if (p.Columns.Count is < 2 or > 4)
+                {
+                    throw Fail("تعداد ستون‌ها باید بین ۲ تا ۴ باشد.");
+                }
+
+                var parentIndex = _index;
+
+                var parentLabel = _label;
+
+                foreach (var column in p.Columns)
+                {
+                    column.Blocks ??= [];
+
+                    if (column.Blocks.Count > 10)
+                    {
+                        throw Fail("هر ستون حداکثر ۱۰ بلوک می‌تواند داشته باشد.");
+                    }
+
+                    foreach (var child in column.Blocks)
+                    {
+                        if (child is not (RichTextBlock or ImageBlock or CtaBlock))
+                        {
+                            throw Fail("داخل ستون فقط بلوک‌های متن، تصویر و فراخوان اقدام مجاز است.");
+                        }
+
+                        Validate(child, false);
+
+                        _index = parentIndex;
+
+                        _label = parentLabel;
+                    }
+                }
+            }
+
+            private int Columns(int value, string field)
+            {
+                return value is < 2 or > 4 ? throw Fail($"{field} باید بین ۲ تا ۴ باشد.") : value;
+            }
+
+            private void Gallery(GalleryProps p)
+            {
+                p.Columns = Columns(p.Columns, "تعداد ستون‌های گالری");
+
+                p.Images ??= [];
+
+                if (p.Images.Count is < 1 or > 24)
+                {
+                    throw Fail("تعداد تصاویر گالری باید بین ۱ تا ۲۴ باشد.");
+                }
+
+                foreach (var image in p.Images)
+                {
+                    Image(image);
+                }
+            }
+
+            private void Features(FeaturesProps p)
+            {
+                p.Title = Text(p.Title, 100, "عنوان");
+                p.Columns = Columns(p.Columns, "تعداد ستون‌ها");
+
+                p.Items ??= [];
+
+                if (p.Items.Count is < 1 or > 12)
+                {
+                    throw Fail("تعداد ویژگی‌ها باید بین ۱ تا ۱۲ باشد.");
+                }
+
+                foreach (var item in p.Items)
+                {
+                    item.Icon = item.Icon?.Trim();
+
+                    if (item.Icon == null || !EditorOptions.Icons.Contains(item.Icon))
+                    {
+                        throw Fail("آیکن انتخاب‌شده مجاز نیست.");
+                    }
+
+                    item.Title = Text(item.Title, 80, "عنوان ویژگی", true);
+                    item.Text = Text(item.Text, 300, "توضیح ویژگی", false, true);
+                }
+            }
+
+            private void Map(MapProps p)
+            {
+                p.Title = Text(p.Title, 100, "عنوان");
+
+                if (double.IsNaN(p.Lat) || double.IsNaN(p.Lng) || p.Lat is < -90 or > 90 || p.Lng is < -180 or > 180)
+                {
+                    throw Fail("مختصات نقشه معتبر نیست.");
+                }
+
+                if (p.Zoom is < 1 or > 19)
+                {
+                    throw Fail("بزرگ‌نمایی نقشه باید بین ۱ تا ۱۹ باشد.");
+                }
+
+                p.EmbedUrl = null;
+            }
+
+            private void Video(VideoEmbedProps p)
+            {
+                p.Title = Text(p.Title, 100, "عنوان");
+
+                var id = p.VideoId?.Trim() ?? string.Empty;
+
+                var valid = p.Provider == VideoProvider.Youtube ? YoutubeId.IsMatch(id) : AparatId.IsMatch(id);
+
+                if (!valid)
+                {
+                    throw Fail("شناسه‌ی ویدیو معتبر نیست.");
+                }
+
+                p.VideoId = id;
+
+                p.EmbedUrl = null;
+            }
+
+            private void Products(ProductListProps p)
+            {
+                p.Title = Text(p.Title, 100, "عنوان");
+
+                if (p.Count is < 1 or > 24)
+                {
+                    throw Fail("تعداد محصولات باید بین ۱ تا ۲۴ باشد.");
+                }
+
+                p.ProductIds = (p.ProductIds ?? []).Distinct().ToList();
+
+                if (p.Mode == ProductListMode.Featured)
+                {
+                    if (p.ProductIds.Count is < 1 or > 24)
+                    {
+                        throw Fail("برای حالت منتخب، ۱ تا ۲۴ محصول انتخاب کنید.");
+                    }
+
+                    ProductIds.UnionWith(p.ProductIds);
+
+                    p.CategoryId = null;
+                }
+                else if (p.Mode == ProductListMode.Category)
+                {
+                    if (p.CategoryId is null or <= 0)
+                    {
+                        throw Fail("برای حالت دسته‌بندی، یک دسته‌بندی انتخاب کنید.");
+                    }
+
+                    CategoryIds.Add(p.CategoryId.Value);
+
+                    p.ProductIds = [];
+                }
+                else
+                {
+                    p.ProductIds = [];
+
+                    p.CategoryId = null;
+                }
+            }
+        }
+    }
+}

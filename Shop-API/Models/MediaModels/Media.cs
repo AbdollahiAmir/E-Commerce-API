@@ -44,6 +44,8 @@ namespace Shop_API.Models.MediaModels
 
         public ICollection<BlogPostImage> BlogPostImages { get; set; } = new List<BlogPostImage>();
 
+        public ICollection<Shop_API.Models.PageModels.PageImage> PageImages { get; set; } = new List<Shop_API.Models.PageModels.PageImage>();
+
         public ICollection<SiteAppearance> SiteLogos { get; set; } = new List<SiteAppearance>();
 
         public ICollection<SiteAppearance> SiteFavicons { get; set; } = new List<SiteAppearance>();

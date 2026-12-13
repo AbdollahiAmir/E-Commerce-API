@@ -11,5 +11,9 @@
         public const string Public = "public";
 
         public const string Comments = "comments";
+
+        public const string Uploads = "uploads";
+
+        public const string Contact = "contact";
     }
 }

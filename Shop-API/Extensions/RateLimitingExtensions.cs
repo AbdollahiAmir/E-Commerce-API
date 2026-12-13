@@ -64,6 +64,17 @@ public static class RateLimitingExtensions
             AddPerClientPolicy(options, RateLimitPolicies.Public, 120);
             AddPerClientPolicy(options, RateLimitPolicies.Comments, 5);
             AddPerClientPolicy(options, RateLimitPolicies.Returns, 5);
+            AddPerClientPolicy(options, RateLimitPolicies.Uploads, 30);
+
+            options.AddPolicy(RateLimitPolicies.Contact, httpContext =>
+                RateLimitPartition.GetFixedWindowLimiter(
+                    httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                    _ => new FixedWindowRateLimiterOptions
+                    {
+                        PermitLimit = 5,
+                        Window = TimeSpan.FromMinutes(10),
+                        QueueLimit = 0
+                    }));
         });
 
         return services;
