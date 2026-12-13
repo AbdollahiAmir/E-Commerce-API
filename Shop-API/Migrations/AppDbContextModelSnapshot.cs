@@ -687,6 +687,26 @@ namespace Shop_API.Migrations
                     b.ToTable("BlogTags", (string)null);
                 });
 
+            modelBuilder.Entity("Shop_API.Models.DashboardModels.DashboardShortcut", b =>
+                {
+                    b.Property<int>("UserId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ShortcutKey")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("int");
+
+                    b.HasKey("UserId", "ShortcutKey");
+
+                    b.ToTable("DashboardShortcuts", (string)null);
+                });
+
             modelBuilder.Entity("Shop_API.Models.DiscountModels.Discount", b =>
                 {
                     b.Property<int>("Id")
@@ -2546,6 +2566,15 @@ namespace Shop_API.Migrations
                     b.Navigation("BlogPost");
 
                     b.Navigation("Tag");
+                });
+
+            modelBuilder.Entity("Shop_API.Models.DashboardModels.DashboardShortcut", b =>
+                {
+                    b.HasOne("Shop_API.Models.AuthModels.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Shop_API.Models.DiscountModels.Discount", b =>
