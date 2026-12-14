@@ -77,6 +77,45 @@ namespace Shop_API.DTOs.PageDTOs
         public string? TextAlign { get; set; }
 
         public string? MaxWidth { get; set; }
+
+        public string? Width { get; set; }
+
+        public string? Height { get; set; }
+
+        public string? MinWidth { get; set; }
+
+        public string? MinHeight { get; set; }
+
+        public string? MaxHeight { get; set; }
+
+        public string? FlexBasis { get; set; }
+
+        public double? FlexGrow { get; set; }
+
+        public double? FlexShrink { get; set; }
+
+        public string? AlignSelf { get; set; }
+
+        public int? Order { get; set; }
+    }
+
+    public class LayoutSettings
+    {
+        public string? Direction { get; set; }
+
+        public string? Wrap { get; set; }
+
+        public string? JustifyContent { get; set; }
+
+        public string? AlignItems { get; set; }
+
+        public string? AlignContent { get; set; }
+
+        public string? Gap { get; set; }
+
+        public string? RowGap { get; set; }
+
+        public string? ColumnGap { get; set; }
     }
 
     public class DeviceOverride
@@ -84,6 +123,8 @@ namespace Shop_API.DTOs.PageDTOs
         public bool? Hidden { get; set; }
 
         public BlockStyle? Style { get; set; }
+
+        public LayoutSettings? Layout { get; set; }
     }
 
     public class ResponsiveSettings
@@ -280,6 +321,22 @@ namespace Shop_API.DTOs.PageDTOs
         public string? MaxWidth { get; set; }
 
         public string? Gap { get; set; }
+
+        public string? Direction { get; set; }
+
+        public string? Wrap { get; set; }
+
+        public string? JustifyContent { get; set; }
+
+        public string? AlignItems { get; set; }
+
+        public string? AlignContent { get; set; }
+
+        public string? RowGap { get; set; }
+
+        public string? ColumnGap { get; set; }
+
+        public string? MinHeight { get; set; }
     }
 
     public class ContainerBlock : PageBlock { public ContainerProps Props { get; set; } = new(); }
@@ -325,6 +382,8 @@ namespace Shop_API.DTOs.PageDTOs
 
         public int Zoom { get; set; } = 15;
 
+        public string? Url { get; set; }
+
         public string? EmbedUrl { get; set; }
     }
 
@@ -337,6 +396,8 @@ namespace Shop_API.DTOs.PageDTOs
         public VideoProvider Provider { get; set; } = VideoProvider.Aparat;
 
         public string? VideoId { get; set; }
+
+        public string? Url { get; set; }
 
         public string? EmbedUrl { get; set; }
     }
@@ -354,6 +415,33 @@ namespace Shop_API.DTOs.PageDTOs
         public int? CategoryId { get; set; }
 
         public int Count { get; set; } = 8;
+
+        public List<PageProductCard>? Products { get; set; }
+    }
+
+    public class PageProductCard
+    {
+        public int Id { get; set; }
+
+        public string Name { get; set; } = null!;
+
+        public string Slug { get; set; } = null!;
+
+        public string Type { get; set; } = null!;
+
+        public string? BrandName { get; set; }
+
+        public string? BrandSlug { get; set; }
+
+        public decimal MinPrice { get; set; }
+
+        public decimal MaxPrice { get; set; }
+
+        public bool InStock { get; set; }
+
+        public string? ImageUrl { get; set; }
+
+        public string? ImageAlt { get; set; }
     }
 
     public class ProductListBlock : PageBlock { public ProductListProps Props { get; set; } = new(); }

@@ -1,6 +1,7 @@
 ﻿using Shop_API.Constants;
 using Shop_API.DTOs.PageDTOs;
 using System.Globalization;
+using System.Reflection;
 using System.Net.Mail;
 using System.Text;
 using System.Text.Json;
@@ -42,11 +43,21 @@ namespace Shop_API.Logics.Helpers
 
         private static readonly Regex AparatId = new(@"^[A-Za-z0-9]{3,20}$", RegexOptions.Compiled);
 
-        public static readonly IReadOnlyList<string> BlockTypes =
-        [
-            "hero", "richText", "image", "imageText", "cta", "contactInfo", "contactForm", "faq",
-            "columns", "container", "gallery", "features", "map", "videoEmbed", "productList", "divider", "spacer"
-        ];
+        public const int MinColumns = 2;
+
+        public const int MaxColumns = 4;
+
+        private static readonly Dictionary<Type, string> TypeNames = typeof(PageBlock)
+            .GetCustomAttributes<JsonDerivedTypeAttribute>(false)
+            .ToDictionary(a => a.DerivedType, a => (string)a.TypeDiscriminator!);
+
+        public static readonly IReadOnlyList<string> BlockTypes = TypeNames.Values.ToList();
+
+        public static readonly IReadOnlyList<string> LayoutBlockTypes = ["columns", "container"];
+
+        public static readonly IReadOnlyList<string> TopLevelOnlyTypes = ["hero"];
+
+        public static readonly IReadOnlyList<string> NestedBlockTypes = BlockTypes.Where(t => !TopLevelOnlyTypes.Contains(t)).ToList();
 
         private static readonly Dictionary<Type, string> Labels = new()
         {
@@ -135,7 +146,7 @@ namespace Shop_API.Logics.Helpers
             return result;
         }
 
-        public static JsonElement Render(string storedJson)
+        public static PageDocument ParseStored(string storedJson)
         {
             var document = JsonSerializer.Deserialize<PageDocument>(storedJson, Options) ?? new PageDocument();
 
@@ -144,8 +155,14 @@ namespace Shop_API.Logics.Helpers
                 Decorate(block);
             }
 
-            return JsonSerializer.SerializeToElement(document, Options);
+            return document;
         }
+
+        public static IEnumerable<PageBlock> AllBlocks(PageDocument document) => Flatten(document.Blocks);
+
+        public static JsonElement ToElement(PageDocument document) => JsonSerializer.SerializeToElement(document, Options);
+
+        public static JsonElement Render(string storedJson) => ToElement(ParseStored(storedJson));
 
         public static string MediaUrl(Guid id) => $"/api/media/{id}/file";
 
@@ -277,6 +294,11 @@ namespace Shop_API.Logics.Helpers
 
                 _label = Labels.TryGetValue(block.GetType(), out var label) ? label : block.GetType().Name;
 
+                if (depth > 0 && TypeNames.TryGetValue(block.GetType(), out var typeName) && !NestedBlockTypes.Contains(typeName))
+                {
+                    throw Fail("این نوع بلوک را نمی‌توان داخل ستون یا کانتینر قرار داد.");
+                }
+
                 if (++_count > MaxBlocks)
                 {
                     throw new ArgumentException($"تعداد بلوک‌های صفحه (شامل بلوک‌های داخل ستون) نباید بیشتر از {MaxBlocks} باشد.");
@@ -323,7 +345,7 @@ namespace Shop_API.Logics.Helpers
 
                 block.Style = Style(block.Style, true);
 
-                Responsive(block.Responsive);
+                Responsive(block.Responsive, block is ContainerBlock);
             }
 
             private string? Token(string? value, IReadOnlyList<string> allowed, string field)
@@ -336,6 +358,87 @@ namespace Shop_API.Logics.Helpers
                 }
 
                 return allowed.Contains(text) ? text : throw Fail($"مقدار «{field}» مجاز نیست.");
+            }
+
+            private static readonly Regex SizePattern = new(@"^(\d{1,4})(px|%|rem|vh)$", RegexOptions.Compiled | RegexOptions.CultureInvariant);
+
+            private string? EnumToken(string? value, IReadOnlyList<string> allowed, string field)
+            {
+                var text = value?.Trim();
+
+                if (string.IsNullOrEmpty(text))
+                {
+                    return null;
+                }
+
+                return allowed.FirstOrDefault(a => string.Equals(a, text, StringComparison.OrdinalIgnoreCase)) ?? throw Fail($"مقدار «{field}» مجاز نیست.");
+            }
+
+            private string? Size(string? value, string field, bool allowToken = false)
+            {
+                var text = value?.Trim().ToLowerInvariant();
+
+                if (string.IsNullOrEmpty(text))
+                {
+                    return null;
+                }
+
+                if (text == "auto")
+                {
+                    return text;
+                }
+
+                if (allowToken && EditorOptions.ContentWidth.Contains(text))
+                {
+                    return text;
+                }
+
+                var match = SizePattern.Match(text);
+
+                if (!match.Success)
+                {
+                    throw Fail($"مقدار «{field}» معتبر نیست. فقط auto، درصد، px، rem و vh مجاز است.");
+                }
+
+                var number = int.Parse(match.Groups[1].Value, CultureInfo.InvariantCulture);
+
+                var max = match.Groups[2].Value switch { "%" => 100, "vh" => 100, "rem" => 150, _ => 3000 };
+
+                if (number > max)
+                {
+                    throw Fail($"مقدار «{field}» از حد مجاز بیشتر است.");
+                }
+
+                return text;
+            }
+
+            private double? Factor(double? value, string field)
+            {
+                if (value == null)
+                {
+                    return null;
+                }
+
+                if (double.IsNaN(value.Value) || double.IsInfinity(value.Value) || value < 0 || value > EditorOptions.MaxFlexFactor)
+                {
+                    throw Fail($"مقدار «{field}» باید عددی بین ۰ و {EditorOptions.MaxFlexFactor} باشد.");
+                }
+
+                return value;
+            }
+
+            private LayoutSettings LayoutFields(LayoutSettings l)
+            {
+                l.Direction = EnumToken(l.Direction, EditorOptions.Direction, "جهت چیدمان");
+                l.Wrap = EnumToken(l.Wrap, EditorOptions.Wrap, "شکستن المان‌ها");
+                l.JustifyContent = EnumToken(l.JustifyContent, EditorOptions.JustifyContent, "توزیع افقی");
+                l.AlignItems = EnumToken(l.AlignItems, EditorOptions.AlignItems, "تراز عمودی");
+                l.AlignContent = EnumToken(l.AlignContent, EditorOptions.AlignContent, "توزیع ردیف‌ها");
+                l.Gap = Token(l.Gap, EditorOptions.Spacing, "فاصله");
+                l.RowGap = Token(l.RowGap, EditorOptions.Spacing, "فاصله‌ی ردیف‌ها");
+                l.ColumnGap = Token(l.ColumnGap, EditorOptions.Spacing, "فاصله‌ی ستون‌ها");
+
+                return l;
             }
 
             private SpacingBox? Box(SpacingBox? box, string field)
@@ -371,7 +474,21 @@ namespace Shop_API.Logics.Helpers
                 style.Radius = Token(style.Radius, EditorOptions.Radius, "گوشه‌ها");
                 style.Shadow = Token(style.Shadow, EditorOptions.Shadow, "سایه");
                 style.TextAlign = Token(style.TextAlign, EditorOptions.TextAlign, "تراز متن");
-                style.MaxWidth = Token(style.MaxWidth, EditorOptions.ContentWidth, "حداکثر عرض");
+                style.MaxWidth = Size(style.MaxWidth, "حداکثر عرض", true);
+                style.Width = Size(style.Width, "عرض");
+                style.Height = Size(style.Height, "ارتفاع");
+                style.MinWidth = Size(style.MinWidth, "حداقل عرض");
+                style.MinHeight = Size(style.MinHeight, "حداقل ارتفاع");
+                style.MaxHeight = Size(style.MaxHeight, "حداکثر ارتفاع");
+                style.FlexBasis = Size(style.FlexBasis, "اندازه‌ی پایه");
+                style.FlexGrow = Factor(style.FlexGrow, "رشد");
+                style.FlexShrink = Factor(style.FlexShrink, "جمع‌شدن");
+                style.AlignSelf = EnumToken(style.AlignSelf, EditorOptions.AlignSelf, "تراز مستقل");
+
+                if (style.Order is < -EditorOptions.MaxOrder or > EditorOptions.MaxOrder)
+                {
+                    throw Fail($"ترتیب نمایش باید بین {-EditorOptions.MaxOrder} تا {EditorOptions.MaxOrder} باشد.");
+                }
 
                 if (style.BackgroundImage != null)
                 {
@@ -393,7 +510,7 @@ namespace Shop_API.Logics.Helpers
                 return style;
             }
 
-            private void Responsive(ResponsiveSettings? settings)
+            private void Responsive(ResponsiveSettings? settings, bool allowLayout)
             {
                 if (settings == null)
                 {
@@ -405,6 +522,16 @@ namespace Shop_API.Logics.Helpers
                     if (device != null)
                     {
                         device.Style = Style(device.Style, false);
+
+                        if (device.Layout != null)
+                        {
+                            if (!allowLayout)
+                            {
+                                throw Fail("تنظیمات چیدمان واکنش‌گرا فقط برای کانتینر مجاز است.");
+                            }
+
+                            LayoutFields(device.Layout);
+                        }
                     }
                 }
 
@@ -447,8 +574,19 @@ namespace Shop_API.Logics.Helpers
             {
                 EnsureLayoutDepth(depth);
 
-                p.MaxWidth = Token(p.MaxWidth, EditorOptions.ContentWidth, "عرض کانتینر");
-                p.Gap = Token(p.Gap, EditorOptions.Spacing, "فاصله‌ی بین بلوک‌ها");
+                p.MaxWidth = Size(p.MaxWidth, "عرض کانتینر", true);
+                p.MinHeight = Size(p.MinHeight, "حداقل ارتفاع کانتینر");
+
+                var layout = LayoutFields(new LayoutSettings { Direction = p.Direction, Wrap = p.Wrap, JustifyContent = p.JustifyContent, AlignItems = p.AlignItems, AlignContent = p.AlignContent, Gap = p.Gap, RowGap = p.RowGap, ColumnGap = p.ColumnGap });
+
+                p.Direction = layout.Direction;
+                p.Wrap = layout.Wrap;
+                p.JustifyContent = layout.JustifyContent;
+                p.AlignItems = layout.AlignItems;
+                p.AlignContent = layout.AlignContent;
+                p.Gap = layout.Gap;
+                p.RowGap = layout.RowGap;
+                p.ColumnGap = layout.ColumnGap;
 
                 p.Blocks ??= [];
 
@@ -719,9 +857,9 @@ namespace Shop_API.Logics.Helpers
 
                 p.Columns ??= [];
 
-                if (p.Columns.Count is < 2 or > 4)
+                if (p.Columns.Count < MinColumns || p.Columns.Count > MaxColumns)
                 {
-                    throw Fail("تعداد ستون‌ها باید بین ۲ تا ۴ باشد.");
+                    throw Fail($"تعداد ستون‌ها باید بین {MinColumns} تا {MaxColumns} باشد.");
                 }
 
                 p.Gap = Token(p.Gap, EditorOptions.Spacing, "فاصله‌ی بین ستون‌ها");
@@ -795,6 +933,25 @@ namespace Shop_API.Logics.Helpers
             {
                 p.Title = Text(p.Title, 100, "عنوان");
 
+                if (!string.IsNullOrWhiteSpace(p.Url))
+                {
+                    if (!EmbedUrlParser.TryParseMap(p.Url.Trim(), out var lat, out var lng, out var zoom))
+                    {
+                        throw Fail("نشانی نقشه معتبر نیست. فقط لینک https از OpenStreetMap یا Google Maps که شامل مختصات باشد مجاز است.");
+                    }
+
+                    p.Lat = lat;
+
+                    p.Lng = lng;
+
+                    if (zoom.HasValue)
+                    {
+                        p.Zoom = zoom.Value;
+                    }
+                }
+
+                p.Url = null;
+
                 if (double.IsNaN(p.Lat) || double.IsNaN(p.Lng) || p.Lat is < -90 or > 90 || p.Lng is < -180 or > 180)
                 {
                     throw Fail("مختصات نقشه معتبر نیست.");
@@ -811,6 +968,20 @@ namespace Shop_API.Logics.Helpers
             private void Video(VideoEmbedProps p)
             {
                 p.Title = Text(p.Title, 100, "عنوان");
+
+                if (!string.IsNullOrWhiteSpace(p.Url))
+                {
+                    if (!EmbedUrlParser.TryParseVideo(p.Url.Trim(), out var provider, out var parsedId))
+                    {
+                        throw Fail("نشانی ویدیو معتبر نیست. فقط لینک https از آپارات یا یوتیوب مجاز است.");
+                    }
+
+                    p.Provider = provider;
+
+                    p.VideoId = parsedId;
+                }
+
+                p.Url = null;
 
                 var id = p.VideoId?.Trim() ?? string.Empty;
 
@@ -829,6 +1000,8 @@ namespace Shop_API.Logics.Helpers
             private void Products(ProductListProps p)
             {
                 p.Title = Text(p.Title, 100, "عنوان");
+
+                p.Products = null;
 
                 if (p.Count is < 1 or > 24)
                 {

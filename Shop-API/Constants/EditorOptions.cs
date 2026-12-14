@@ -22,6 +22,24 @@
 
         public static readonly IReadOnlyList<string> StackOn = ["none", "mobile", "tablet"];
 
+        public static readonly IReadOnlyList<string> Direction = ["row", "column", "rowReverse", "columnReverse"];
+
+        public static readonly IReadOnlyList<string> Wrap = ["nowrap", "wrap", "wrapReverse"];
+
+        public static readonly IReadOnlyList<string> JustifyContent = ["start", "center", "end", "spaceBetween", "spaceAround", "spaceEvenly"];
+
+        public static readonly IReadOnlyList<string> AlignItems = ["start", "center", "end", "stretch", "baseline"];
+
+        public static readonly IReadOnlyList<string> AlignContent = ["start", "center", "end", "spaceBetween", "spaceAround", "stretch"];
+
+        public static readonly IReadOnlyList<string> AlignSelf = ["auto", "start", "center", "end", "stretch", "baseline"];
+
+        public static readonly IReadOnlyList<string> SizeUnits = ["px", "%", "rem", "vh"];
+
+        public const double MaxFlexFactor = 12;
+
+        public const int MaxOrder = 50;
+
         public static readonly IReadOnlyList<string> Overlay = ["none", "light", "dark"];
 
         public static readonly IReadOnlyList<string> Icons =

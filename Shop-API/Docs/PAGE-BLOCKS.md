@@ -21,3 +21,14 @@
 - ستون‌ها `span` (از ۱۲)، `tabletSpan` و `mobileSpan` دارند. اگر برای یک دستگاه مقدار بدهید، باید برای همه‌ی ستون‌ها بدهید و جمع آن‌ها بیشتر از ۱۲ نشود.
 - `settings.contentWidth` و `settings.background` در ریشه‌ی سند، عرض کلی و پس‌زمینه‌ی صفحه را تعیین می‌کنند.
 - فیلدهای `style`، `responsive` و `settings` اختیاری‌اند و صفحه‌های قبلی بدون تغییر معتبر می‌مانند.
+
+## چیدمان Flex
+
+همه‌ی فیلدها اختیاری‌اند؛ نبودن آن‌ها رفتار قبلی را تغییر نمی‌دهد و مقدار پیش‌فرضی ذخیره نمی‌شود.
+
+- `container.props`: `direction`، `wrap`، `justifyContent`، `alignItems`، `alignContent`، `gap`، `rowGap`، `columnGap`، `maxWidth`، `minHeight`.
+- `style` (هر بلوک و هر ستون): `width`، `height`، `minWidth`، `maxWidth`، `minHeight`، `maxHeight`، `flexBasis`، `flexGrow`، `flexShrink`، `alignSelf`، `order`.
+- `responsive.{mobile,tablet,desktop}`: `hidden`، `style`، و `layout` (فقط روی کانتینر) با فیلدهای direction، wrap، justifyContent، alignItems، alignContent، gap، rowGap، columnGap.
+- مقدارهای enum به‌صورت camelCase (مثل `rowReverse`، `spaceBetween`) و گزینه‌ها در `GET api/admin/pages/config` زیر `styleTokens` هستند.
+- اندازه‌ها: `auto`، یا عدد + واحد `px` (تا ۳۰۰۰)، `%` (تا ۱۰۰)، `rem` (تا ۱۵۰)، `vh` (تا ۱۰۰). `maxWidth` توکن‌های `narrow|normal|wide|full` را هم می‌پذیرد.
+- `gap`ها از توکن‌های spacing؛ `flexGrow`/`flexShrink` بین ۰ تا ۱۲؛ `order` بین ‑۵۰ تا ۵۰.

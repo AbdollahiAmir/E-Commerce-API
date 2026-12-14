@@ -8,7 +8,9 @@ using Shop_API.Exceptions;
 using Shop_API.Logics.Helpers;
 using Shop_API.Logics.IServices.IMediaServices;
 using Shop_API.Logics.IServices.IPageServices;
+using Shop_API.Logics.IServices.IShopServices;
 using Shop_API.Models.PageModels;
+using System.Text.Json;
 
 namespace Shop_API.Logics.Services.PageServices
 {
@@ -18,11 +20,13 @@ namespace Shop_API.Logics.Services.PageServices
 
         private readonly AppDbContext _context;
         private readonly IMediaService _mediaService;
+        private readonly IStoreService _store;
 
-        public PageService(AppDbContext context, IMediaService mediaService)
+        public PageService(AppDbContext context, IMediaService mediaService, IStoreService store)
         {
             _context = context;
             _mediaService = mediaService;
+            _store = store;
         }
 
         private sealed record Prepared(
@@ -61,6 +65,26 @@ namespace Shop_API.Logics.Services.PageServices
 
             var content = PageContentProcessor.Process(dto.Content);
 
+            await EnsureReferencesAsync(content, cancellationToken);
+
+            var media = new HashSet<Guid>(content.MediaIds);
+
+            if (dto.OgImageMediaId.HasValue)
+            {
+                media.Add(dto.OgImageMediaId.Value);
+            }
+
+            return new Prepared(
+                title,
+                Clean(dto.SeoTitle, 200, "عنوان سئو"),
+                Clean(dto.SeoDescription, 320, "توضیح سئو"),
+                dto.OgImageMediaId,
+                content,
+                media);
+        }
+
+        private async Task EnsureReferencesAsync(ProcessedContent content, CancellationToken cancellationToken)
+        {
             if (content.ProductIds.Count > 0)
             {
                 var ids = content.ProductIds.ToList();
@@ -80,21 +104,23 @@ namespace Shop_API.Logics.Services.PageServices
                     throw new ArgumentException("یک یا چند دسته‌بندی انتخاب‌شده در بلوک‌ها وجود ندارند.");
                 }
             }
+        }
 
-            var media = new HashSet<Guid>(content.MediaIds);
+        private async Task EnsureMediaExistsAsync(IEnumerable<Guid> mediaIds, CancellationToken cancellationToken)
+        {
+            var ids = mediaIds.Distinct().ToList();
 
-            if (dto.OgImageMediaId.HasValue)
+            if (ids.Count == 0)
             {
-                media.Add(dto.OgImageMediaId.Value);
+                return;
             }
 
-            return new Prepared(
-                title,
-                Clean(dto.SeoTitle, 200, "عنوان سئو"),
-                Clean(dto.SeoDescription, 320, "توضیح سئو"),
-                dto.OgImageMediaId,
-                content,
-                media);
+            var found = await _context.Media.CountAsync(m => ids.Contains(m.Id) && !m.IsDeleting && !m.IsUploading, cancellationToken);
+
+            if (found != ids.Count)
+            {
+                throw new ArgumentException("یک یا چند تصویر انتخاب‌شده یافت نشد یا در حال پردازش است.");
+            }
         }
 
         private async Task EnsureMediaAsync(IEnumerable<Guid> mediaIds, CancellationToken cancellationToken)
@@ -134,71 +160,6 @@ namespace Shop_API.Logics.Services.PageServices
             }
         }
 
-        private async Task<string> ResolveSlugForCreateAsync(string? requested, string title, CancellationToken cancellationToken)
-        {
-            if (!string.IsNullOrWhiteSpace(requested))
-            {
-                var slug = PageSlugHelper.RequireValid(requested);
-
-                return PageSlugHelper.EnsureNotTaken(slug, await SlugTakenAsync(slug, 0, cancellationToken));
-            }
-
-            var baseSlug = PageSlugHelper.Normalize(title);
-
-            if (baseSlug.Length < PageSlugHelper.MinLength)
-            {
-                throw new ArgumentException("امکان ساخت نشانی (Slug) از عنوان وجود ندارد. نشانی را دستی وارد کنید.");
-            }
-
-            return await SlugHelper.GenerateUniqueAsync(
-                null,
-                baseSlug,
-                async candidate => ReservedSlugs.IsReserved(candidate) || await SlugTakenAsync(candidate, 0, cancellationToken),
-                PageSlugHelper.MaxLength);
-        }
-
-        public async Task<AdminPageDto> CreateAsync(int actorId, SavePageDto dto, CancellationToken cancellationToken = default)
-        {
-            var prepared = await PrepareAsync(dto, cancellationToken);
-
-            int id;
-
-            await using (var transaction = await _context.Database.BeginTransactionAsync(cancellationToken))
-            {
-                await EnsureMediaAsync(prepared.MediaIds, cancellationToken);
-
-                var slug = await ResolveSlugForCreateAsync(dto.Slug, prepared.Title, cancellationToken);
-
-                var page = new Page
-                {
-                    Slug = slug,
-                    Title = prepared.Title,
-                    Status = PageStatus.Draft,
-                    SeoTitle = prepared.SeoTitle,
-                    SeoDescription = prepared.SeoDescription,
-                    OgImageMediaId = prepared.OgImageMediaId,
-                    ContentJson = prepared.Content.Json,
-                    ShowInHeader = dto.ShowInHeader,
-                    ShowInFooter = dto.ShowInFooter,
-                    MenuOrder = dto.MenuOrder,
-                    CreatedAt = DateTime.UtcNow,
-                    CreatedByUserId = actorId,
-                    UpdatedByUserId = actorId,
-                    Images = prepared.MediaIds.Select(m => new PageImage { MediaId = m }).ToList()
-                };
-
-                _context.Pages.Add(page);
-
-                await SaveAsync(cancellationToken);
-
-                await transaction.CommitAsync(cancellationToken);
-
-                id = page.Id;
-            }
-
-            return await GetByIdAsync(id, cancellationToken);
-        }
-
         public async Task<AdminPageDto> EditAsync(int actorId, int id, EditPageDto dto, CancellationToken cancellationToken = default)
         {
             var prepared = await PrepareAsync(dto, cancellationToken);
@@ -219,10 +180,19 @@ namespace Shop_API.Logics.Services.PageServices
 
                 if (!string.IsNullOrWhiteSpace(dto.Slug))
                 {
-                    var slug = PageSlugHelper.RequireValid(dto.Slug);
+                    var slug = PageSlugHelper.Normalize(dto.Slug);
 
-                    if (slug != page.Slug)
+                    if (page.IsSystem)
                     {
+                        if (slug != page.Slug)
+                        {
+                            throw new ArgumentException("نشانی (Slug) صفحه‌های ثابت قابل تغییر نیست.");
+                        }
+                    }
+                    else if (slug != page.Slug)
+                    {
+                        slug = PageSlugHelper.RequireValid(dto.Slug);
+
                         PageSlugHelper.EnsureNotTaken(slug, await SlugTakenAsync(slug, id, cancellationToken));
 
                         page.Slug = slug;
@@ -282,6 +252,21 @@ namespace Shop_API.Logics.Services.PageServices
 
                 if (publish)
                 {
+                    using var stored = JsonDocument.Parse(page.ContentJson);
+
+                    var content = PageContentProcessor.Process(stored.RootElement);
+
+                    await EnsureReferencesAsync(content, cancellationToken);
+
+                    var mediaToCheck = content.MediaIds.ToList();
+
+                    if (page.OgImageMediaId.HasValue)
+                    {
+                        mediaToCheck.Add(page.OgImageMediaId.Value);
+                    }
+
+                    await EnsureMediaExistsAsync(mediaToCheck, cancellationToken);
+
                     page.Status = PageStatus.Published;
 
                     page.PublishedAt ??= now;
@@ -300,31 +285,6 @@ namespace Shop_API.Logics.Services.PageServices
             }
 
             return await GetByIdAsync(id, cancellationToken);
-        }
-
-        public async Task DeleteAsync(int id, CancellationToken cancellationToken = default)
-        {
-            List<Guid> mediaIds;
-
-            await using (var transaction = await _context.Database.BeginTransactionAsync(cancellationToken))
-            {
-                await LockAsync(id, cancellationToken);
-
-                var page = await _context.Pages.Include(p => p.Images).FirstAsync(p => p.Id == id, cancellationToken);
-
-                mediaIds = page.Images.Select(i => i.MediaId).ToList();
-
-                _context.Pages.Remove(page);
-
-                await _context.SaveChangesAsync(cancellationToken);
-
-                await transaction.CommitAsync(cancellationToken);
-            }
-
-            if (mediaIds.Count > 0)
-            {
-                await _mediaService.DeleteIfUnusedAsync(mediaIds);
-            }
         }
 
         public async Task<PagedResult<AdminPageListDto>> GetPagedAsync(int page, int pageSize, string? search, string? status, CancellationToken cancellationToken = default)
@@ -374,6 +334,7 @@ namespace Shop_API.Logics.Services.PageServices
             Slug = p.Slug,
             Title = p.Title,
             Status = p.Status == PageStatus.Published ? "published" : "draft",
+            IsSystem = p.IsSystem,
             PublishedAt = p.PublishedAt,
             ShowInHeader = p.ShowInHeader,
             ShowInFooter = p.ShowInFooter,
@@ -403,6 +364,7 @@ namespace Shop_API.Logics.Services.PageServices
                 Slug = entity.Slug,
                 Title = entity.Title,
                 Status = entity.Status == PageStatus.Published ? "published" : "draft",
+                IsSystem = entity.IsSystem,
                 PublishedAt = entity.PublishedAt,
                 ShowInHeader = entity.ShowInHeader,
                 ShowInFooter = entity.ShowInFooter,
@@ -413,10 +375,72 @@ namespace Shop_API.Logics.Services.PageServices
                 SeoDescription = entity.SeoDescription,
                 OgImageMediaId = entity.OgImageMediaId,
                 OgImageUrl = entity.OgImageMediaId.HasValue ? PageContentProcessor.MediaUrl(entity.OgImageMediaId.Value) : null,
-                Content = PageContentProcessor.Render(entity.ContentJson),
+                Content = await RenderAsync(entity.ContentJson, cancellationToken),
                 UpdatedByUserId = entity.UpdatedByUserId,
                 UpdatedByName = row.UpdatedByName,
                 RowVersion = entity.RowVersion
+            };
+        }
+
+        private async Task<JsonElement> RenderAsync(string storedJson, CancellationToken cancellationToken)
+        {
+            var document = PageContentProcessor.ParseStored(storedJson);
+
+            return await FinishRenderAsync(document, cancellationToken);
+        }
+
+        private async Task<JsonElement> FinishRenderAsync(PageDocument document, CancellationToken cancellationToken)
+        {
+            foreach (var block in PageContentProcessor.AllBlocks(document).OfType<ProductListBlock>())
+            {
+                var props = block.Props;
+
+                var cards = await _store.GetBlockProductsAsync(
+                    props.Mode.ToString().ToLowerInvariant(),
+                    props.ProductIds,
+                    props.CategoryId,
+                    props.Count,
+                    cancellationToken);
+
+                props.Products = cards.Select(c => new PageProductCard
+                {
+                    Id = c.Id,
+                    Name = c.Name,
+                    Slug = c.Slug,
+                    Type = c.Type.ToString().ToLowerInvariant(),
+                    BrandName = c.BrandName,
+                    BrandSlug = c.BrandSlug,
+                    MinPrice = c.MinPrice,
+                    MaxPrice = c.MaxPrice,
+                    InStock = c.InStock,
+                    ImageUrl = c.ImageMediaId.HasValue ? PageContentProcessor.MediaUrl(c.ImageMediaId.Value) + "?thumbnail=true" : null,
+                    ImageAlt = c.ImageAlt
+                }).ToList();
+            }
+
+            return PageContentProcessor.ToElement(document);
+        }
+
+        public async Task<PublicPageDto> PreviewAsync(SavePageDto dto, CancellationToken cancellationToken = default)
+        {
+            var prepared = await PrepareAsync(dto, cancellationToken);
+
+            await EnsureMediaExistsAsync(prepared.MediaIds, cancellationToken);
+
+            var document = PageContentProcessor.ParseStored(prepared.Content.Json);
+
+            var normalized = PageSlugHelper.Normalize(dto.Slug);
+
+            return new PublicPageDto
+            {
+                Slug = normalized.Length > 0 ? normalized : "preview",
+                Title = prepared.Title,
+                SeoTitle = prepared.SeoTitle,
+                SeoDescription = prepared.SeoDescription,
+                OgImageUrl = prepared.OgImageMediaId.HasValue ? PageContentProcessor.MediaUrl(prepared.OgImageMediaId.Value) : null,
+                PublishedAt = null,
+                UpdatedAt = DateTime.UtcNow,
+                Content = await FinishRenderAsync(document, cancellationToken)
             };
         }
 
@@ -456,7 +480,7 @@ namespace Shop_API.Logics.Services.PageServices
                     OgImageUrl = page.OgImageMediaId.HasValue ? PageContentProcessor.MediaUrl(page.OgImageMediaId.Value) : null,
                     PublishedAt = page.PublishedAt,
                     UpdatedAt = page.UpdatedAt ?? page.CreatedAt,
-                    Content = PageContentProcessor.Render(page.ContentJson)
+                    Content = await RenderAsync(page.ContentJson, cancellationToken)
                 }
             };
         }
@@ -507,8 +531,21 @@ namespace Shop_API.Logics.Services.PageServices
                 ["textAlign"] = EditorOptions.TextAlign,
                 ["verticalAlign"] = EditorOptions.VerticalAlign,
                 ["stackOn"] = EditorOptions.StackOn,
-                ["overlay"] = EditorOptions.Overlay
+                ["overlay"] = EditorOptions.Overlay,
+                ["direction"] = EditorOptions.Direction,
+                ["wrap"] = EditorOptions.Wrap,
+                ["justifyContent"] = EditorOptions.JustifyContent,
+                ["alignItems"] = EditorOptions.AlignItems,
+                ["alignContent"] = EditorOptions.AlignContent,
+                ["alignSelf"] = EditorOptions.AlignSelf,
+                ["sizeUnits"] = EditorOptions.SizeUnits
             },
+            MinColumns = PageContentProcessor.MinColumns,
+            MaxColumns = PageContentProcessor.MaxColumns,
+            MaxBlocksPerColumn = PageContentProcessor.MaxChildren,
+            MaxBlocksPerContainer = PageContentProcessor.MaxChildren,
+            LayoutBlockTypes = PageContentProcessor.LayoutBlockTypes,
+            NestedBlockTypes = PageContentProcessor.NestedBlockTypes,
             MaxLayoutDepth = PageContentProcessor.MaxLayoutDepth,
             MaxChildren = PageContentProcessor.MaxChildren,
             MaxColumnSpan = PageContentProcessor.MaxColumnSpan,
