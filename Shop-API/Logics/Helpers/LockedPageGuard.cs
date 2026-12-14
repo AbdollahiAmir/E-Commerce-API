@@ -21,7 +21,8 @@ namespace Shop_API.Logics.Helpers
 
         public static PageCapabilitiesDto Capabilities(bool isLocked) => new()
         {
-            CanEditContent = true,
+            CanEditContent = !isLocked,
+            CanEditSeo = true,
             CanAddBlocks = !isLocked,
             CanDeleteBlocks = !isLocked,
             CanMoveBlocks = !isLocked,

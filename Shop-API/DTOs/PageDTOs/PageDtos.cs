@@ -45,6 +45,8 @@ namespace Shop_API.DTOs.PageDTOs
     {
         public bool CanEditContent { get; set; }
 
+        public bool CanEditSeo { get; set; }
+
         public bool CanAddBlocks { get; set; }
 
         public bool CanDeleteBlocks { get; set; }

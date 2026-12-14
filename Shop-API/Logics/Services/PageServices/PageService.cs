@@ -635,7 +635,7 @@ namespace Shop_API.Logics.Services.PageServices
 
             var stamp = await _context.Pages
                 .AsNoTracking()
-                .Where(p => p.Slug == normalized && p.Status == PageStatus.Published)
+                .Where(p => p.Slug == normalized && p.Status == PageStatus.Published && !p.IsSystem)
                 .Select(p => new { p.Id, Updated = p.UpdatedAt ?? p.CreatedAt })
                 .FirstOrDefaultAsync(cancellationToken)
                 ?? throw new NotFoundException(NotFoundMessage);
@@ -674,7 +674,7 @@ namespace Shop_API.Logics.Services.PageServices
         {
             return await _context.Pages
                 .AsNoTracking()
-                .Where(p => p.Status == PageStatus.Published)
+                .Where(p => p.Status == PageStatus.Published && !p.IsSystem)
                 .OrderBy(p => p.Slug)
                 .Select(p => new PageSlugDto { Slug = p.Slug, UpdatedAt = p.UpdatedAt ?? p.CreatedAt })
                 .ToListAsync(cancellationToken);
@@ -684,7 +684,7 @@ namespace Shop_API.Logics.Services.PageServices
         {
             return await _context.Pages
                 .AsNoTracking()
-                .Where(p => p.Status == PageStatus.Published && (p.ShowInHeader || p.ShowInFooter))
+                .Where(p => p.Status == PageStatus.Published && !p.IsSystem && (p.ShowInHeader || p.ShowInFooter))
                 .OrderBy(p => p.MenuOrder)
                 .ThenBy(p => p.Title)
                 .Select(p => new PageMenuItemDto

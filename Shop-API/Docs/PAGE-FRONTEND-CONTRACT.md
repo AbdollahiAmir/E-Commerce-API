@@ -15,18 +15,18 @@
 | گزینه‌ها و محدودیت‌ها | `GET api/admin/pages/config` |
 
 ## تشخیص صفحه‌ی سیستمی
-`kind = "locked"` (و `isSystem = true`) یعنی صفحه‌ی سیستمی. صفحه‌های `home`، `about` و `contact` هنگام اجرای برنامه به‌صورت پیش‌نویس ساخته می‌شوند و شناسه و نشانی‌شان ثابت می‌ماند. Slug آن‌ها تغییر نمی‌کند و حذف نمی‌شوند. هر صفحه‌ای که `kind = "builder"` باشد کاملاً قابل ساخت، ویرایش و حذف است.
+`kind = "locked"` (و `isSystem = true`) یعنی صفحه‌ی سیستمی. صفحه‌های `home`، `products` و `blog` در فرانت کدنویسی شده‌اند و فقط به‌عنوان ورودی ثابت در لیست می‌آیند (محتوای Builder ندارند). Slug آن‌ها تغییر نمی‌کند و حذف نمی‌شوند و فقط سئو (`seoTitle`، `seoDescription`، `ogImageMediaId`) از `PUT .../content` قابل ذخیره است. همه‌ی صفحه‌های دیگر، از جمله `about` و `contact`، از نوع `builder` هستند و کاملاً قابل ساخت، ویرایش و حذف‌اند.
 
 ## نمونه‌ی لیست
 ```json
 {
   "items": [
     { "id": 1, "slug": "home", "title": "صفحه اصلی", "status": "draft", "kind": "locked", "isSystem": true,
-      "capabilities": { "canEditContent": true, "canAddBlocks": false, "canDeleteBlocks": false, "canMoveBlocks": false,
+      "capabilities": { "canEditContent": false, "canEditSeo": true, "canAddBlocks": false, "canDeleteBlocks": false, "canMoveBlocks": false,
                         "canEditStyles": false, "canEditLayout": false, "canEditSlug": false, "canDelete": false },
       "showInHeader": false, "showInFooter": false, "menuOrder": 0 },
     { "id": 9, "slug": "faq", "title": "سوالات", "status": "published", "kind": "builder", "isSystem": false,
-      "capabilities": { "canEditContent": true, "canAddBlocks": true, "canDeleteBlocks": true, "canMoveBlocks": true,
+      "capabilities": { "canEditContent": true, "canEditSeo": true, "canAddBlocks": true, "canDeleteBlocks": true, "canMoveBlocks": true,
                         "canEditStyles": true, "canEditLayout": true, "canEditSlug": true, "canDelete": true } }
   ],
   "page": 1, "pageSize": 20, "totalCount": 2
@@ -39,8 +39,7 @@
 ```json
 { "rowVersion": "AAAAAAAAB9E=", "seoTitle": null, "seoDescription": null, "ogImageMediaId": null, "content": { "version": 1, "blocks": [ ... ] } }
 ```
-- قابل تغییر: متن، HTML، تصویر، لینک، دکمه، آیتم‌های FAQ/ویژگی‌ها/گالری، تلفن‌ها، آدرس، نقشه و ویدیو، تنظیمات منبع لیست محصول، و فیلدهای سئو.
-- غیرقابل تغییر: شناسه و نوع و ترتیب بلوک‌ها، افزودن/حذف بلوک، `style`، `responsive`، تنظیمات Flex کانتینر، تعداد و `span` ستون‌ها، و props چیدمانی (`align`، `imageSide`، `background`، `columns` در features و gallery، `showPhone`، `showSubject`، `style` جداکننده، `size` فاصله‌گذار).
+- در این صفحه‌ها `canEditContent = false` و `canEditSeo = true` است؛ بلوکی وجود ندارد و هر تلاش برای افزودن بلوک یا تغییر ساختار رد می‌شود. فقط فیلدهای سئو ذخیره می‌شوند.
 - اگر ساختار تغییر کند: `403` با پیام «ساختار، ترتیب، استایل و چیدمان صفحه‌های ثابت قابل تغییر نیست.»
 - `PUT api/admin/pages/{id}` روی صفحه‌ی Locked → `403`. `DELETE` روی Locked → `403`. `PUT .../content` روی صفحه‌ی Builder → `409`.
 - اعتبارسنجی محتوا مثل صفحه‌های Builder است (sanitize، لینک امن، رسانه).
