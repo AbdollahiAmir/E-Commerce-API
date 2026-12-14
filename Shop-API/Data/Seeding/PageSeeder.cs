@@ -33,7 +33,7 @@ namespace Shop_API.Data.Seeding
                     IsSystem = true,
                     Status = PageStatus.Draft,
                     ContentJson = definition.ContentJson(),
-                    ShowInFooter = true,
+                    ShowInFooter = definition.Slug != "home",
                     MenuOrder = definition.Order,
                     CreatedAt = DateTime.UtcNow
                 });

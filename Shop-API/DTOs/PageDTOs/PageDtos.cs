@@ -41,8 +41,47 @@ namespace Shop_API.DTOs.PageDTOs
         public byte[]? RowVersion { get; set; }
     }
 
+    public class PageCapabilitiesDto
+    {
+        public bool CanEditContent { get; set; }
+
+        public bool CanAddBlocks { get; set; }
+
+        public bool CanDeleteBlocks { get; set; }
+
+        public bool CanMoveBlocks { get; set; }
+
+        public bool CanEditStyles { get; set; }
+
+        public bool CanEditLayout { get; set; }
+
+        public bool CanEditSlug { get; set; }
+
+        public bool CanDelete { get; set; }
+    }
+
+    public class SaveLockedPageContentDto
+    {
+        [Required(ErrorMessage = "نسخه‌ی رکورد (rowVersion) الزامی است.")]
+        public byte[] RowVersion { get; set; } = null!;
+
+        [StringLength(200, ErrorMessage = "عنوان سئو نباید بیشتر از ۲۰۰ نویسه باشد.")]
+        public string? SeoTitle { get; set; }
+
+        [StringLength(320, ErrorMessage = "توضیح سئو نباید بیشتر از ۳۲۰ نویسه باشد.")]
+        public string? SeoDescription { get; set; }
+
+        public Guid? OgImageMediaId { get; set; }
+
+        public JsonElement Content { get; set; }
+    }
+
     public class AdminPageListDto
     {
+        public string Kind { get; set; } = "builder";
+
+        public PageCapabilitiesDto Capabilities { get; set; } = new();
+
         public int Id { get; set; }
 
         public string Slug { get; set; } = null!;

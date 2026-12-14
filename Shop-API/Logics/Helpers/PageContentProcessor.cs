@@ -146,6 +146,13 @@ namespace Shop_API.Logics.Helpers
             return result;
         }
 
+        public static System.Text.Json.Nodes.JsonNode? Normalize(string storedJson)
+        {
+            var document = JsonSerializer.Deserialize<PageDocument>(storedJson, Options) ?? new PageDocument();
+
+            return JsonSerializer.SerializeToNode(document, Options);
+        }
+
         public static PageDocument ParseStored(string storedJson)
         {
             var document = JsonSerializer.Deserialize<PageDocument>(storedJson, Options) ?? new PageDocument();

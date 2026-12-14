@@ -13,6 +13,14 @@ namespace Shop_API.Constants
     {
         public static readonly IReadOnlyList<SystemPageDefinition> All =
         [
+            new("home", "صفحه اصلی", 0, () => new PageDocument
+            {
+                Blocks =
+                [
+                    new HeroBlock { Id = "home-hero", Props = new HeroProps { Title = "به فروشگاه ما خوش آمدید", Subtitle = "جدیدترین محصولات را ببینید" } },
+                    new ProductListBlock { Id = "home-latest", Props = new ProductListProps { Title = "جدیدترین محصولات", Mode = ProductListMode.Latest, Count = 8 } }
+                ]
+            }),
             new("about", "درباره ما", 10, () => new PageDocument
             {
                 Blocks =

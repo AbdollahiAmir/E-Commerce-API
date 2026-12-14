@@ -5,7 +5,13 @@ namespace Shop_API.Logics.IServices.IPageServices
 {
     public interface IPageService
     {
-        Task<PagedResult<AdminPageListDto>> GetPagedAsync(int page, int pageSize, string? search, string? status, CancellationToken cancellationToken = default);
+        Task<PagedResult<AdminPageListDto>> GetPagedAsync(int page, int pageSize, string? search, string? status, string? kind, CancellationToken cancellationToken = default);
+
+        Task<AdminPageDto> CreateAsync(int actorId, SavePageDto dto, CancellationToken cancellationToken = default);
+
+        Task<AdminPageDto> SaveLockedContentAsync(int actorId, int id, SaveLockedPageContentDto dto, CancellationToken cancellationToken = default);
+
+        Task DeleteAsync(int id, CancellationToken cancellationToken = default);
 
         Task<AdminPageDto> GetByIdAsync(int id, CancellationToken cancellationToken = default);
 
