@@ -29,6 +29,15 @@ namespace Shop_API.Controllers.ProductControllers
             return CreatedAtAction(nameof(GetById), new { id = result.Id }, result);
         }
 
+        [HttpPost("batch/{productId:int}")]
+        [HasPermission(Permissions.Products.Create)]
+        public async Task<ActionResult<List<VariantDto>>> CreateBatch(int productId, [FromBody] List<CreateVariantDto> request, CancellationToken cancellationToken)
+        {
+            var result = await _variantService.CreateBatchAsync(productId, request, cancellationToken);
+
+            return Ok(result);
+        }
+
         [HttpGet]
         [HasPermission(Permissions.Products.View)]
         public async Task<ActionResult<PagedResult<VariantListDto>>> GetPaged([FromQuery] int page = 1, [FromQuery] int pageSize = 20, [FromQuery] string? search = null, [FromQuery] int? productId = null, [FromQuery] bool? isActive = null, CancellationToken cancellationToken = default)

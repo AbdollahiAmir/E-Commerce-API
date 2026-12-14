@@ -12,6 +12,8 @@
 
         public int MaxQuantity { get; set; }
 
+        public bool IsPurchasable { get; set; }
+
         public string? Description { get; set; }
 
         public bool UseProductImages { get; set; }

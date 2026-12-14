@@ -7,10 +7,9 @@ namespace Shop_API.DTOs.VariantDTOs
         [Range(1, int.MaxValue, ErrorMessage = "شناسه‌ی محصول معتبر نیست.")]
         public int ProductId { get; set; }
 
-        [Required(ErrorMessage = "SKU الزامی است.")]
         [StringLength(100, ErrorMessage = "SKU نباید بیشتر از ۱۰۰ کاراکتر باشد.")]
         [RegularExpression(@"^[A-Za-z0-9][A-Za-z0-9._-]*\z", ErrorMessage = "SKU فقط می‌تواند شامل حروف انگلیسی، عدد و نشانه‌های . _ - باشد و باید با حرف یا عدد شروع شود.")]
-        public string Sku { get; set; } = null!;
+        public string? Sku { get; set; }
 
         [StringLength(2000, ErrorMessage = "توضیحات نباید بیشتر از ۲۰۰۰ کاراکتر باشد.")]
         public string? Description { get; set; }

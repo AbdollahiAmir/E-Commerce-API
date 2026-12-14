@@ -9,13 +9,11 @@ namespace Shop_API.Logics.IServices.IPageServices
 
         Task<AdminPageDto> GetByIdAsync(int id, CancellationToken cancellationToken = default);
 
-        Task<AdminPageDto> CreateAsync(int actorId, SavePageDto dto, CancellationToken cancellationToken = default);
-
         Task<AdminPageDto> EditAsync(int actorId, int id, EditPageDto dto, CancellationToken cancellationToken = default);
 
         Task<AdminPageDto> SetPublishedAsync(int actorId, int id, bool publish, byte[]? rowVersion, CancellationToken cancellationToken = default);
 
-        Task DeleteAsync(int id, CancellationToken cancellationToken = default);
+        Task<PublicPageDto> PreviewAsync(SavePageDto dto, CancellationToken cancellationToken = default);
 
         Task<PublicPageResultDto> GetPublicAsync(string slug, string? ifNoneMatch, CancellationToken cancellationToken = default);
 

@@ -159,6 +159,15 @@ namespace Shop_API.Logics.Services.ShopServices
             };
         }
 
+        public async Task<string> GetVersionAsync(CancellationToken cancellationToken = default)
+        {
+            var appearance = await _context.SiteAppearances.AsNoTracking().Select(s => (DateTime?)s.UpdatedAt).FirstOrDefaultAsync(cancellationToken);
+
+            var profile = await _context.StoreProfiles.AsNoTracking().Select(s => (DateTime?)s.UpdatedAt).FirstOrDefaultAsync(cancellationToken);
+
+            return Math.Max(appearance?.Ticks ?? 0, profile?.Ticks ?? 0).ToString(System.Globalization.CultureInfo.InvariantCulture);
+        }
+
         public async Task<string> GetThemeCssAsync(CancellationToken cancellationToken = default)
         {
             var site = await ReadAsync(cancellationToken);

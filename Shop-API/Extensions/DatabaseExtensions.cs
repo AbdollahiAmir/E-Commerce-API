@@ -24,5 +24,7 @@ public static class DatabaseExtensions
         await using var scope = app.Services.CreateAsyncScope();
 
         await IdentitySeeder.SeedAsync(scope.ServiceProvider);
+
+        await PageSeeder.SeedAsync(scope.ServiceProvider);
     }
 }

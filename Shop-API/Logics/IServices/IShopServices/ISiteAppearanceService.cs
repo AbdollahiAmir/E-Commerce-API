@@ -8,6 +8,8 @@ namespace Shop_API.Logics.IServices.IShopServices
 
         Task<PublicSiteDto> GetPublicAsync(CancellationToken cancellationToken = default);
 
+        Task<string> GetVersionAsync(CancellationToken cancellationToken = default);
+
         Task<string> GetThemeCssAsync(CancellationToken cancellationToken = default);
 
         Task<byte[]> GetFaviconPngAsync(int size, CancellationToken cancellationToken = default);

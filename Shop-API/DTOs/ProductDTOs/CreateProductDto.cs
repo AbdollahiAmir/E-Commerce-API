@@ -1,4 +1,5 @@
 ﻿using Shop_API.Models.ProductModels;
+using Shop_API.DTOs.VariantDTOs;
 using System.ComponentModel.DataAnnotations;
 
 namespace Shop_API.DTOs.ProductDTOs
@@ -44,5 +45,8 @@ namespace Shop_API.DTOs.ProductDTOs
 
         [Range(0, 3650, ErrorMessage = "مدت اعتبار دانلود باید بین ۰ تا ۳۶۵۰ روز باشد.")]
         public int? DownloadExpiryDays { get; set; }
+
+        [MaxLength(100, ErrorMessage = "هر محصول حداکثر می‌تواند ۱۰۰ نوع داشته باشد.")]
+        public List<CreateVariantDto>? Variants { get; set; }
     }
 }

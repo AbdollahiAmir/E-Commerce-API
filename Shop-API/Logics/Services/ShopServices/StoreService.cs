@@ -40,7 +40,7 @@ namespace Shop_API.Logics.Services.ShopServices
             return (tree, visible);
         }
 
-        public async Task<PagedResult<StoreProductListDto>> GetProductsAsync(int page, int pageSize, string? search, string? categorySlug, string? brandSlug, decimal? minPrice, decimal? maxPrice, bool inStockOnly, string? sort, CancellationToken cancellationToken = default)
+        public async Task<PagedResult<StoreProductListDto>> GetProductsAsync(int page, int pageSize, string? search, string? categorySlug, string? brandSlug, decimal? minPrice, decimal? maxPrice, bool inStockOnly, string? sort, IReadOnlyList<string>? attributes, CancellationToken cancellationToken = default)
         {
             var skip = ShopHelpers.ToSkip(page, pageSize);
 
@@ -60,7 +60,11 @@ namespace Shop_API.Logics.Services.ShopServices
                     throw new ArgumentException("عبارت جست‌وجو بیش از حد طولانی است.");
                 }
 
-                query = query.Where(p => p.Name.Contains(term));
+                var sku = term.ToUpperInvariant();
+
+                query = query.Where(p => p.Name.Contains(term)
+                    || (p.Brand != null && p.Brand.IsActive && p.Brand.Name.Contains(term))
+                    || p.Variants.Any(v => v.IsActive && v.SKU == sku));
             }
 
             if (!string.IsNullOrWhiteSpace(brandSlug))
@@ -70,29 +74,9 @@ namespace Shop_API.Logics.Services.ShopServices
                 query = query.Where(p => p.Brand != null && p.Brand.IsActive && p.Brand.Slug == slug);
             }
 
-            if (!string.IsNullOrWhiteSpace(categorySlug))
-            {
-                var slug = categorySlug.Trim();
+            query = await ScopeByCategoryAsync(query, categorySlug, cancellationToken);
 
-                var (tree, visible) = await LoadVisibleCategoriesAsync(cancellationToken);
-
-                var root = await _context.Categories
-                    .AsNoTracking()
-                    .Where(c => c.Slug == slug)
-                    .Select(c => (int?)c.Id)
-                    .FirstOrDefaultAsync(cancellationToken);
-
-                if (root == null || !visible.Contains(root.Value))
-                {
-                    throw new NotFoundException("دسته‌بندی مورد نظر یافت نشد.");
-                }
-
-                var ids = tree.GetDescendantIds(root.Value).Where(visible.Contains).ToList();
-
-                ids.Add(root.Value);
-
-                query = query.Where(p => p.Categories.Any(c => ids.Contains(c.Id)));
-            }
+            query = ApplyAttributeFilters(query, attributes);
 
             if (minPrice.HasValue)
             {
@@ -125,9 +109,154 @@ namespace Shop_API.Logics.Services.ShopServices
 
             var totalCount = await query.CountAsync(cancellationToken);
 
+            var items = await ToCardsAsync(query.Skip(skip).Take(pageSize), cancellationToken);
+
+            return new PagedResult<StoreProductListDto>
+            {
+                Items = items,
+                Page = page,
+                PageSize = pageSize,
+                TotalCount = totalCount
+            };
+        }
+
+        private async Task<IQueryable<Product>> ScopeByCategoryAsync(IQueryable<Product> query, string? categorySlug, CancellationToken cancellationToken)
+        {
+            if (string.IsNullOrWhiteSpace(categorySlug))
+            {
+                return query;
+            }
+
+            var slug = categorySlug.Trim();
+
+            var (tree, visible) = await LoadVisibleCategoriesAsync(cancellationToken);
+
+            var root = await _context.Categories
+                .AsNoTracking()
+                .Where(c => c.Slug == slug)
+                .Select(c => (int?)c.Id)
+                .FirstOrDefaultAsync(cancellationToken);
+
+            if (root == null || !visible.Contains(root.Value))
+            {
+                throw new NotFoundException("دسته‌بندی مورد نظر یافت نشد.");
+            }
+
+            var ids = tree.GetDescendantIds(root.Value).Where(visible.Contains).ToList();
+
+            ids.Add(root.Value);
+
+            return query.Where(p => p.Categories.Any(c => ids.Contains(c.Id)));
+        }
+
+        private IQueryable<Product> ApplyAttributeFilters(IQueryable<Product> query, IReadOnlyList<string>? attributes)
+        {
+            if (attributes == null || attributes.Count == 0)
+            {
+                return query;
+            }
+
+            if (attributes.Count > 10)
+            {
+                throw new ArgumentException("حداکثر ۱۰ فیلتر ویژگی مجاز است.");
+            }
+
+            var parsed = new List<(string Code, string Value)>();
+
+            foreach (var raw in attributes)
+            {
+                var index = raw?.IndexOf(':') ?? -1;
+
+                if (index <= 0 || index == raw!.Length - 1)
+                {
+                    throw new ArgumentException("فیلتر ویژگی باید به شکل code:value باشد.");
+                }
+
+                var code = raw[..index].Trim();
+
+                var value = raw[(index + 1)..].Trim();
+
+                if (code.Length == 0 || value.Length == 0 || code.Length > 100 || value.Length > 150)
+                {
+                    throw new ArgumentException("فیلتر ویژگی معتبر نیست.");
+                }
+
+                parsed.Add((code, value));
+            }
+
+            var variants = _context.ProductVariants.AsNoTracking().Where(v => v.IsActive);
+
+            foreach (var group in parsed.GroupBy(x => x.Code))
+            {
+                var code = group.Key;
+
+                var values = group.Select(x => x.Value).Distinct().ToList();
+
+                variants = variants.Where(v => v.AttributeValues.Any(a => a.ProductAttribute.IsActive && a.ProductAttribute.Code == code && values.Contains(a.Value)));
+            }
+
+            return query.Where(p => variants.Any(v => v.ProductId == p.Id));
+        }
+
+        public async Task<StoreFiltersDto> GetFiltersAsync(string? categorySlug, CancellationToken cancellationToken = default)
+        {
+            var query = await ScopeByCategoryAsync(VisibleProducts(), categorySlug, cancellationToken);
+
+            var prices = await query
+                .SelectMany(p => p.Variants)
+                .Where(v => v.IsActive)
+                .GroupBy(_ => 1)
+                .Select(g => new { Min = g.Min(v => v.Price), Max = g.Max(v => v.Price) })
+                .FirstOrDefaultAsync(cancellationToken);
+
+            var brands = await query
+                .Where(p => p.Brand != null && p.Brand.IsActive)
+                .GroupBy(p => new { p.Brand!.Name, p.Brand.Slug })
+                .Select(g => new StoreFilterBrandDto { Name = g.Key.Name, Slug = g.Key.Slug, Count = g.Count() })
+                .OrderBy(b => b.Name)
+                .ToListAsync(cancellationToken);
+
             var rows = await query
-                .Skip(skip)
-                .Take(pageSize)
+                .SelectMany(p => p.Variants.Where(v => v.IsActive).SelectMany(v => v.AttributeValues.Where(a => a.ProductAttribute.IsActive).Select(a => new
+                {
+                    a.ProductAttribute.Code,
+                    a.ProductAttribute.Name,
+                    a.ProductAttribute.IsColor,
+                    a.Value,
+                    a.ColorCode,
+                    ProductId = p.Id
+                })))
+                .Distinct()
+                .Take(5000)
+                .ToListAsync(cancellationToken);
+
+            var attributes = rows
+                .GroupBy(r => new { r.Code, r.Name, r.IsColor })
+                .Select(g => new StoreFilterAttributeDto
+                {
+                    Code = g.Key.Code,
+                    Name = g.Key.Name,
+                    IsColor = g.Key.IsColor,
+                    Values = g.GroupBy(r => new { r.Value, r.ColorCode })
+                        .Select(v => new StoreFilterValueDto { Value = v.Key.Value, ColorCode = v.Key.ColorCode, Count = v.Select(x => x.ProductId).Distinct().Count() })
+                        .OrderBy(v => v.Value)
+                        .ToList()
+                })
+                .OrderBy(a => a.Name)
+                .ToList();
+
+            return new StoreFiltersDto
+            {
+                MinPrice = prices?.Min,
+                MaxPrice = prices?.Max,
+                Brands = brands,
+                Attributes = attributes
+            };
+        }
+
+        private async Task<List<StoreProductListDto>> ToCardsAsync(IQueryable<Product> query, CancellationToken cancellationToken)
+        {
+            var rows = await query
                 .Select(p => new
                 {
                     Dto = new StoreProductListDto
@@ -162,7 +291,7 @@ namespace Shop_API.Logics.Services.ShopServices
                 })
                 .ToListAsync(cancellationToken);
 
-            var items = rows.Select(r =>
+            return rows.Select(r =>
             {
                 if (r.Dto.ImageMediaId == null && r.FallbackId != null)
                 {
@@ -172,14 +301,45 @@ namespace Shop_API.Logics.Services.ShopServices
 
                 return r.Dto;
             }).ToList();
+        }
 
-            return new PagedResult<StoreProductListDto>
+        public async Task<List<StoreProductListDto>> GetBlockProductsAsync(string mode, IReadOnlyList<int> productIds, int? categoryId, int count, CancellationToken cancellationToken = default)
+        {
+            var take = Math.Clamp(count, 1, 24);
+
+            var query = VisibleProducts();
+
+            if (mode == "featured")
             {
-                Items = items,
-                Page = page,
-                PageSize = pageSize,
-                TotalCount = totalCount
-            };
+                var ids = productIds.Distinct().Take(take).ToList();
+
+                var cards = await ToCardsAsync(query.Where(p => ids.Contains(p.Id)), cancellationToken);
+
+                return cards.OrderBy(c => ids.IndexOf(c.Id)).ToList();
+            }
+
+            if (mode == "category")
+            {
+                if (categoryId == null)
+                {
+                    return [];
+                }
+
+                var (tree, visible) = await LoadVisibleCategoriesAsync(cancellationToken);
+
+                if (!visible.Contains(categoryId.Value))
+                {
+                    return [];
+                }
+
+                var ids = tree.GetDescendantIds(categoryId.Value).Where(visible.Contains).ToList();
+
+                ids.Add(categoryId.Value);
+
+                query = query.Where(p => p.Categories.Any(c => ids.Contains(c.Id)));
+            }
+
+            return await ToCardsAsync(query.OrderByDescending(p => p.CreatedAt).ThenByDescending(p => p.Id).Take(take), cancellationToken);
         }
 
         public async Task<StoreProductDto> GetProductAsync(string slug, CancellationToken cancellationToken = default)
@@ -204,6 +364,8 @@ namespace Shop_API.Logics.Services.ShopServices
                         .Select(c => new StoreCategoryRefDto { Id = c.Id, Name = c.Name, Slug = c.Slug })
                         .ToList(),
                     InStock = p.Type == ProductType.Downloadable || p.Variants.Any(v => v.IsActive && v.StockQuantity > 0),
+                    DownloadLimit = p.Type == ProductType.Downloadable ? p.DownloadLimit : null,
+                    DownloadExpiryDays = p.Type == ProductType.Downloadable ? p.DownloadExpiryDays : null,
                     Images = p.Images
                         .OrderByDescending(i => i.IsMain)
                         .ThenBy(i => i.DisplayOrder)
@@ -264,6 +426,13 @@ namespace Shop_API.Logics.Services.ShopServices
                     variant.Images = product.Images;
                 }
             }
+
+            foreach (var variant in product.Variants)
+            {
+                variant.IsPurchasable = variant.InStock && variant.MaxQuantity > 0;
+            }
+
+            product.IsPurchasable = product.Variants.Any(v => v.IsPurchasable);
 
             product.MinPrice = product.Variants.Min(v => v.Price);
             product.MaxPrice = product.Variants.Max(v => v.Price);

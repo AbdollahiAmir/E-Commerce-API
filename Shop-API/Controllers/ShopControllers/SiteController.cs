@@ -22,11 +22,36 @@ namespace Shop_API.Controllers.ShopControllers
             _profile = profile;
         }
 
+        private async Task<(string Version, bool NotModified)> RevalidateAsync(CancellationToken cancellationToken)
+        {
+            var version = await _service.GetVersionAsync(cancellationToken);
+
+            var etag = $"W/\"site-{version}\"";
+
+            Response.Headers.ETag = etag;
+
+            Response.Headers.CacheControl = "public,max-age=0,must-revalidate";
+
+            var matched = Request.Headers.IfNoneMatch.ToString()
+                .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Contains(etag);
+
+            return (version, matched);
+        }
+
         [HttpGet]
-        [ResponseCache(Duration = 60, Location = ResponseCacheLocation.Any)]
         public async Task<ActionResult<PublicSiteDto>> Get(CancellationToken cancellationToken)
         {
+            var (version, notModified) = await RevalidateAsync(cancellationToken);
+
+            if (notModified)
+            {
+                return StatusCode(StatusCodes.Status304NotModified);
+            }
+
             var site = await _service.GetPublicAsync(cancellationToken);
+
+            site.Version = version;
 
             site.Profile = await _profile.GetPublicAsync(cancellationToken);
 
@@ -34,9 +59,17 @@ namespace Shop_API.Controllers.ShopControllers
         }
 
         [HttpGet("theme.css")]
-        [ResponseCache(Duration = 60, Location = ResponseCacheLocation.Any)]
-        public async Task<ContentResult> GetThemeCss(CancellationToken cancellationToken)
-            => Content(await _service.GetThemeCssAsync(cancellationToken), "text/css; charset=utf-8");
+        public async Task<IActionResult> GetThemeCss(CancellationToken cancellationToken)
+        {
+            var (_, notModified) = await RevalidateAsync(cancellationToken);
+
+            if (notModified)
+            {
+                return StatusCode(StatusCodes.Status304NotModified);
+            }
+
+            return Content(await _service.GetThemeCssAsync(cancellationToken), "text/css; charset=utf-8");
+        }
 
         [HttpGet("favicon.png")]
         [ResponseCache(Duration = 3600, Location = ResponseCacheLocation.Any)]

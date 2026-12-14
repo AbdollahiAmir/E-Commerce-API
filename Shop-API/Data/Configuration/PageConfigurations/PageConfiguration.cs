@@ -16,6 +16,8 @@ namespace Shop_API.Data.Configuration.PageConfigurations
 
             builder.Property(p => p.Status).HasConversion<int>();
 
+            builder.Property(p => p.IsSystem).IsRequired().HasDefaultValue(false);
+
             builder.Property(p => p.SeoTitle).HasMaxLength(200);
 
             builder.Property(p => p.SeoDescription).HasMaxLength(320);

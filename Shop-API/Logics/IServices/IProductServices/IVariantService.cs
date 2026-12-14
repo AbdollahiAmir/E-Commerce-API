@@ -1,11 +1,18 @@
 ﻿using Shop_API.DTOs.MediaDTOs;
 using Shop_API.DTOs.VariantDTOs;
+using Shop_API.Models.ProductModels;
 
 namespace Shop_API.Logics.IServices.IProductServices
 {
     public interface IVariantService
     {
         Task<VariantDto> CreateAsync(CreateVariantDto dto, CancellationToken cancellationToken = default);
+
+        Task<string> GenerateUniqueSkuAsync(ISet<string>? reserved, CancellationToken cancellationToken = default);
+
+        Task<List<VariantDto>> CreateBatchAsync(int productId, List<CreateVariantDto> items, CancellationToken cancellationToken = default);
+
+        Task<List<ProductVariant>> BuildVariantsAsync(IReadOnlyList<CreateVariantDto> items, CancellationToken cancellationToken = default);
 
         Task<PagedResult<VariantListDto>> GetPagedAsync(int page, int pageSize, string? search, int? productId, bool? isActive, CancellationToken cancellationToken = default);
 

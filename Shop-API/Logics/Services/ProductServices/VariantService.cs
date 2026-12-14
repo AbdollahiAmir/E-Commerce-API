@@ -84,6 +84,31 @@ namespace Shop_API.Logics.Services.ProductServices
             return value;
         }
 
+        private static string GenerateSku()
+        {
+            return "SKU-" + Guid.NewGuid().ToString("N")[..10].ToUpperInvariant();
+        }
+
+        public async Task<string> GenerateUniqueSkuAsync(ISet<string>? reserved, CancellationToken cancellationToken)
+        {
+            for (var attempt = 0; attempt < 10; attempt++)
+            {
+                var candidate = GenerateSku();
+
+                if (reserved != null && reserved.Contains(candidate))
+                {
+                    continue;
+                }
+
+                if (!await _context.ProductVariants.AnyAsync(v => v.SKU == candidate, cancellationToken))
+                {
+                    return candidate;
+                }
+            }
+
+            throw new ConflictException("تولید SKU یکتا ممکن نشد. لطفاً دوباره تلاش کنید.");
+        }
+
         internal static decimal ValidatePrice(decimal price)
         {
             if (price < 0 || price > MaxPrice)
@@ -236,7 +261,7 @@ namespace Shop_API.Logics.Services.ProductServices
                 await _currentUser.EnsureCanActivateAsync(cancellationToken);
             }
 
-            var sku = NormalizeSku(dto.Sku);
+            var explicitSku = string.IsNullOrWhiteSpace(dto.Sku) ? null : NormalizeSku(dto.Sku);
 
             var price = ValidatePrice(dto.Price ?? throw new ArgumentException("قیمت الزامی است."));
 
@@ -262,11 +287,20 @@ namespace Shop_API.Logics.Services.ProductServices
                 throw new ConflictException("محصول ساده یا دانلودی تنوع ندارد.");
             }
 
-            var skuExists = await _context.ProductVariants.AnyAsync(v => v.SKU == sku, cancellationToken);
+            string sku;
 
-            if (skuExists)
+            if (explicitSku == null)
             {
-                throw new ConflictException("این SKU قبلاً ثبت شده است.");
+                sku = await GenerateUniqueSkuAsync(null, cancellationToken);
+            }
+            else
+            {
+                sku = explicitSku;
+
+                if (await _context.ProductVariants.AnyAsync(v => v.SKU == sku, cancellationToken))
+                {
+                    throw new ConflictException("این SKU قبلاً ثبت شده است.");
+                }
             }
 
             var attributes = await ResolveAttributesAsync(dto.Attributes ?? [], null, cancellationToken);
@@ -307,6 +341,160 @@ namespace Shop_API.Logics.Services.ProductServices
             await transaction.CommitAsync(cancellationToken);
 
             return await GetRequiredDtoAsync(variant.Id, cancellationToken);
+        }
+
+        public async Task<List<ProductVariant>> BuildVariantsAsync(IReadOnlyList<CreateVariantDto> items, CancellationToken cancellationToken = default)
+        {
+            var result = new List<ProductVariant>();
+
+            if (items.Count == 0)
+            {
+                return result;
+            }
+
+            if (items.Any(i => i.IsActive))
+            {
+                await _currentUser.EnsureCanActivateAsync(cancellationToken);
+            }
+
+            var explicitSkus = items.Where(i => !string.IsNullOrWhiteSpace(i.Sku)).Select(i => NormalizeSku(i.Sku)).ToList();
+
+            if (explicitSkus.Distinct().Count() != explicitSkus.Count)
+            {
+                throw new ConflictException("SKU تکراری در فهرست تنوع‌ها وجود دارد.");
+            }
+
+            if (explicitSkus.Count > 0 && await _context.ProductVariants.AnyAsync(v => explicitSkus.Contains(v.SKU), cancellationToken))
+            {
+                throw new ConflictException("یکی از SKUها قبلاً ثبت شده است.");
+            }
+
+            var used = new HashSet<string>(explicitSkus);
+
+            var keys = new HashSet<string>();
+
+            foreach (var item in items)
+            {
+                var price = ValidatePrice(item.Price ?? throw new ArgumentException("قیمت هر نوع الزامی است."));
+
+                var stock = ValidateStock(item.StockQuantity);
+
+                var description = NormalizeDescription(item.Description);
+
+                EnsureDescriptionAllowed(item.UseProductDescription, description);
+
+                string sku;
+
+                if (string.IsNullOrWhiteSpace(item.Sku))
+                {
+                    sku = await GenerateUniqueSkuAsync(used, cancellationToken);
+
+                    used.Add(sku);
+                }
+                else
+                {
+                    sku = NormalizeSku(item.Sku);
+                }
+
+                var attributes = await ResolveAttributesAsync(item.Attributes ?? [], null, cancellationToken);
+
+                if (attributes.Count == 0 && items.Count > 1)
+                {
+                    throw new ArgumentException("وقتی چند نوع تعریف می‌شود، هر نوع باید حداقل یک ویژگی داشته باشد.");
+                }
+
+                var key = BuildKey(attributes);
+
+                if (!keys.Add(Convert.ToHexString(key)))
+                {
+                    throw new ConflictException("در فهرست تنوع‌ها، ترکیب ویژگی تکراری وجود دارد.");
+                }
+
+                var variant = new ProductVariant
+                {
+                    SKU = sku,
+                    Description = description,
+                    UseProductDescription = item.UseProductDescription,
+                    UseProductImages = item.UseProductImages,
+                    Price = price,
+                    CostPrice = item.CostPrice.HasValue ? ValidatePrice(item.CostPrice.Value) : null,
+                    StockQuantity = stock,
+                    IsActive = item.IsActive,
+                    CombinationKey = key,
+                    CreatedAt = DateTime.UtcNow
+                };
+
+                foreach (var attribute in attributes)
+                {
+                    variant.AttributeValues.Add(new VariantAttribute
+                    {
+                        ProductAttributeId = attribute.AttributeId,
+                        Value = attribute.Value,
+                        ColorCode = attribute.ColorCode
+                    });
+                }
+
+                result.Add(variant);
+            }
+
+            return result;
+        }
+
+        public async Task<List<VariantDto>> CreateBatchAsync(int productId, List<CreateVariantDto> items, CancellationToken cancellationToken = default)
+        {
+            if (items == null || items.Count == 0 || items.Count > 100)
+            {
+                throw new ArgumentException("تعداد تنوع‌ها باید بین ۱ تا ۱۰۰ باشد.");
+            }
+
+            await using var transaction = await _context.Database.BeginTransactionAsync(cancellationToken);
+
+            try
+            {
+                await _context.LockProductAsync(productId, cancellationToken);
+            }
+            catch (NotFoundException)
+            {
+                throw new ArgumentException("محصول انتخاب‌شده یافت نشد.");
+            }
+
+            if (await GetProductTypeAsync(productId, cancellationToken) != ProductType.Variable)
+            {
+                throw new ConflictException("محصول ساده یا دانلودی تنوع ندارد.");
+            }
+
+            var variants = await BuildVariantsAsync(items, cancellationToken);
+
+            var existingKeys = await _context.ProductVariants.AsNoTracking().Where(v => v.ProductId == productId).Select(v => v.CombinationKey).ToListAsync(cancellationToken);
+
+            var existing = existingKeys.Select(Convert.ToHexString).ToHashSet();
+
+            foreach (var variant in variants)
+            {
+                if (existing.Contains(Convert.ToHexString(variant.CombinationKey)))
+                {
+                    throw new ConflictException(CombinationExistsMessage);
+                }
+
+                variant.ProductId = productId;
+
+                _context.ProductVariants.Add(variant);
+            }
+
+            await SaveAsync(ReferenceDeletedMessage, cancellationToken);
+
+            await transaction.CommitAsync(cancellationToken);
+
+            var ids = variants.Select(v => v.Id).ToList();
+
+            var dtos = new List<VariantDto>();
+
+            foreach (var id in ids)
+            {
+                dtos.Add(await GetRequiredDtoAsync(id, cancellationToken));
+            }
+
+            return dtos;
         }
 
         public async Task<PagedResult<VariantListDto>> GetPagedAsync(int page, int pageSize, string? search, int? productId, bool? isActive, CancellationToken cancellationToken = default)

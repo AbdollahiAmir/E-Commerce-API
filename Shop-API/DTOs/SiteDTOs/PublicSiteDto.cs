@@ -2,6 +2,8 @@
 {
     public class PublicSiteDto
     {
+        public string Version { get; set; } = "0";
+
         public Guid? LogoMediaId { get; set; }
 
         public string? LogoAlt { get; set; }

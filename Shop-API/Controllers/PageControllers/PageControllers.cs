@@ -32,13 +32,14 @@ namespace Shop_API.Controllers.PageControllers
         public async Task<ActionResult<AdminPageDto>> GetById(int id, CancellationToken cancellationToken)
             => Ok(await _service.GetByIdAsync(id, cancellationToken));
 
-        [HttpPost]
-        [HasPermission(Permissions.Pages.Manage)]
-        public async Task<ActionResult<AdminPageDto>> Create([FromBody] SavePageDto request, CancellationToken cancellationToken)
+        [HttpPost("preview")]
+        [HasPermission(Permissions.Pages.View)]
+        [EnableRateLimiting(RateLimitPolicies.Public)]
+        public async Task<ActionResult<PublicPageDto>> Preview([FromBody] SavePageDto request, CancellationToken cancellationToken)
         {
-            var result = await _service.CreateAsync(User.GetUserId(), request, cancellationToken);
+            Response.Headers.CacheControl = "no-store";
 
-            return CreatedAtAction(nameof(GetById), new { id = result.Id }, result);
+            return Ok(await _service.PreviewAsync(request, cancellationToken));
         }
 
         [HttpPut("{id:int}")]
@@ -56,14 +57,6 @@ namespace Shop_API.Controllers.PageControllers
         public async Task<ActionResult<AdminPageDto>> Unpublish(int id, [FromBody] PageStatusRequestDto? request, CancellationToken cancellationToken)
             => Ok(await _service.SetPublishedAsync(User.GetUserId(), id, false, request?.RowVersion, cancellationToken));
 
-        [HttpDelete("{id:int}")]
-        [HasPermission(Permissions.Pages.Manage)]
-        public async Task<IActionResult> Delete(int id, CancellationToken cancellationToken)
-        {
-            await _service.DeleteAsync(id, cancellationToken);
-
-            return NoContent();
-        }
     }
 
     [Route("api/pages")]

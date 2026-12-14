@@ -24,6 +24,12 @@ namespace Shop_API.DTOs.StoreDTOs
 
         public bool InStock { get; set; }
 
+        public bool IsPurchasable { get; set; }
+
+        public int? DownloadLimit { get; set; }
+
+        public int? DownloadExpiryDays { get; set; }
+
         public List<StoreImageDto> Images { get; set; } = [];
 
         public List<StoreVariantDto> Variants { get; set; } = [];

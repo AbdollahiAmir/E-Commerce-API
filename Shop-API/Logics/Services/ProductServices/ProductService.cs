@@ -24,9 +24,11 @@ namespace Shop_API.Logics.Services.ProductServices
         private readonly AppDbContext _context;
         private readonly IMediaService _mediaService;
         private readonly ICurrentUser _currentUser;
+        private readonly IVariantService _variantService;
 
-        public ProductService(AppDbContext context, IMediaService mediaService, ICurrentUser currentUser)
+        public ProductService(AppDbContext context, IMediaService mediaService, ICurrentUser currentUser, IVariantService variantService)
         {
+            _variantService = variantService;
             _context = context;
             _mediaService = mediaService;
             _currentUser = currentUser;
@@ -135,7 +137,7 @@ namespace Shop_API.Logics.Services.ProductServices
 
         private async Task<ProductVariant> BuildDefaultVariantAsync(CreateProductDto dto, CancellationToken cancellationToken)
         {
-            var sku = VariantService.NormalizeSku(dto.Sku);
+            var sku = string.IsNullOrWhiteSpace(dto.Sku) ? await _variantService.GenerateUniqueSkuAsync(null, cancellationToken) : VariantService.NormalizeSku(dto.Sku);
 
             var price = VariantService.ValidatePrice(dto.Price ?? throw new ArgumentException("قیمت الزامی است."));
 
@@ -182,7 +184,16 @@ namespace Shop_API.Logics.Services.ProductServices
                 await _currentUser.EnsureCanActivateAsync(cancellationToken);
             }
 
+            var variantItems = dto.Variants ?? [];
+
+            if (variantItems.Count > 0 && dto.Type != ProductType.Variable)
+            {
+                throw new ArgumentException("فقط محصول متغیر می‌تواند تنوع داشته باشد.");
+            }
+
             var defaultVariant = dto.Type == ProductType.Variable ? null : await BuildDefaultVariantAsync(dto, cancellationToken);
+
+            var extraVariants = await _variantService.BuildVariantsAsync(variantItems, cancellationToken);
 
             var categories = await LoadCategoriesAsync((dto.CategoryIds ?? []).Distinct().ToList(), cancellationToken);
 
@@ -216,6 +227,11 @@ namespace Shop_API.Logics.Services.ProductServices
             if (defaultVariant != null)
             {
                 product.Variants.Add(defaultVariant);
+            }
+
+            foreach (var variant in extraVariants)
+            {
+                product.Variants.Add(variant);
             }
 
             foreach (var category in categories)

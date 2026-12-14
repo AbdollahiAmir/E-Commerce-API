@@ -8,6 +8,8 @@
 
         public string Title { get; set; } = null!;
 
+        public bool IsSystem { get; set; }
+
         public PageStatus Status { get; set; } = PageStatus.Draft;
 
         public DateTime? PublishedAt { get; set; }

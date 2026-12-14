@@ -51,6 +51,8 @@ namespace Shop_API.DTOs.PageDTOs
 
         public string Status { get; set; } = null!;
 
+        public bool IsSystem { get; set; }
+
         public DateTime? PublishedAt { get; set; }
 
         public bool ShowInHeader { get; set; }
@@ -144,6 +146,18 @@ namespace Shop_API.DTOs.PageDTOs
         public IReadOnlyList<string> Icons { get; set; } = [];
 
         public IReadOnlyDictionary<string, IReadOnlyList<string>> StyleTokens { get; set; } = new Dictionary<string, IReadOnlyList<string>>();
+
+        public int MinColumns { get; set; }
+
+        public int MaxColumns { get; set; }
+
+        public int MaxBlocksPerColumn { get; set; }
+
+        public int MaxBlocksPerContainer { get; set; }
+
+        public IReadOnlyList<string> LayoutBlockTypes { get; set; } = [];
+
+        public IReadOnlyList<string> NestedBlockTypes { get; set; } = [];
 
         public int MaxLayoutDepth { get; set; }
 

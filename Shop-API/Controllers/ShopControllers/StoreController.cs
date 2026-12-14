@@ -50,8 +50,13 @@ namespace Shop_API.Controllers.ShopControllers
 
         [HttpGet("products")]
         [ResponseCache(Duration = 60, Location = ResponseCacheLocation.Any)]
-        public async Task<ActionResult<PagedResult<StoreProductListDto>>> GetProducts([FromQuery] int page = 1, [FromQuery] int pageSize = 24, [FromQuery] string? search = null, [FromQuery] string? category = null, [FromQuery] string? brand = null, [FromQuery] decimal? minPrice = null, [FromQuery] decimal? maxPrice = null, [FromQuery] bool inStock = false, [FromQuery] string? sort = null, CancellationToken cancellationToken = default)
-            => Ok(await _service.GetProductsAsync(page, pageSize, search, category, brand, minPrice, maxPrice, inStock, sort, cancellationToken));
+        public async Task<ActionResult<PagedResult<StoreProductListDto>>> GetProducts([FromQuery] int page = 1, [FromQuery] int pageSize = 24, [FromQuery] string? search = null, [FromQuery] string? category = null, [FromQuery] string? brand = null, [FromQuery] decimal? minPrice = null, [FromQuery] decimal? maxPrice = null, [FromQuery] bool inStock = false, [FromQuery] string? sort = null, [FromQuery(Name = "attr")] string[]? attr = null, CancellationToken cancellationToken = default)
+            => Ok(await _service.GetProductsAsync(page, pageSize, search, category, brand, minPrice, maxPrice, inStock, sort, attr, cancellationToken));
+
+        [HttpGet("filters")]
+        [ResponseCache(Duration = 60, Location = ResponseCacheLocation.Any)]
+        public async Task<ActionResult<StoreFiltersDto>> GetFilters([FromQuery] string? category = null, CancellationToken cancellationToken = default)
+            => Ok(await _service.GetFiltersAsync(category, cancellationToken));
 
         [HttpGet("products/{slug}")]
         [ResponseCache(Duration = 60, Location = ResponseCacheLocation.Any)]
