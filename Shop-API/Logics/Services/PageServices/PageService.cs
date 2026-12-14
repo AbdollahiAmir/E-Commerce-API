@@ -496,6 +496,22 @@ namespace Shop_API.Logics.Services.PageServices
             AllowedClasses = EditorOptions.AllowedClasses,
             Palette = EditorOptions.Palette,
             Icons = EditorOptions.Icons,
+            StyleTokens = new Dictionary<string, IReadOnlyList<string>>
+            {
+                ["spacing"] = EditorOptions.Spacing,
+                ["radius"] = EditorOptions.Radius,
+                ["shadow"] = EditorOptions.Shadow,
+                ["borderWidth"] = EditorOptions.BorderWidth,
+                ["borderStyle"] = EditorOptions.BorderStyle,
+                ["contentWidth"] = EditorOptions.ContentWidth,
+                ["textAlign"] = EditorOptions.TextAlign,
+                ["verticalAlign"] = EditorOptions.VerticalAlign,
+                ["stackOn"] = EditorOptions.StackOn,
+                ["overlay"] = EditorOptions.Overlay
+            },
+            MaxLayoutDepth = PageContentProcessor.MaxLayoutDepth,
+            MaxChildren = PageContentProcessor.MaxChildren,
+            MaxColumnSpan = PageContentProcessor.MaxColumnSpan,
             MaxBlocks = PageContentProcessor.MaxBlocks,
             MaxContentBytes = PageContentProcessor.MaxBytes
         };

@@ -4,6 +4,26 @@
     {
         public static readonly IReadOnlyList<string> Palette = ["none", "primary", "secondary", "accent", "surface", "muted", "dark"];
 
+        public static readonly IReadOnlyList<string> Spacing = ["none", "xs", "sm", "md", "lg", "xl"];
+
+        public static readonly IReadOnlyList<string> Radius = ["none", "sm", "md", "lg", "full"];
+
+        public static readonly IReadOnlyList<string> Shadow = ["none", "sm", "md", "lg"];
+
+        public static readonly IReadOnlyList<string> BorderWidth = ["none", "thin", "medium", "thick"];
+
+        public static readonly IReadOnlyList<string> BorderStyle = ["solid", "dashed", "dotted"];
+
+        public static readonly IReadOnlyList<string> ContentWidth = ["narrow", "normal", "wide", "full"];
+
+        public static readonly IReadOnlyList<string> TextAlign = ["start", "center", "end"];
+
+        public static readonly IReadOnlyList<string> VerticalAlign = ["start", "center", "end", "stretch"];
+
+        public static readonly IReadOnlyList<string> StackOn = ["none", "mobile", "tablet"];
+
+        public static readonly IReadOnlyList<string> Overlay = ["none", "light", "dark"];
+
         public static readonly IReadOnlyList<string> Icons =
         [
             "truck", "shield", "star", "heart", "clock", "phone", "mail", "map-pin", "gift", "credit-card", "headset", "check",

@@ -143,6 +143,14 @@ namespace Shop_API.DTOs.PageDTOs
 
         public IReadOnlyList<string> Icons { get; set; } = [];
 
+        public IReadOnlyDictionary<string, IReadOnlyList<string>> StyleTokens { get; set; } = new Dictionary<string, IReadOnlyList<string>>();
+
+        public int MaxLayoutDepth { get; set; }
+
+        public int MaxChildren { get; set; }
+
+        public int MaxColumnSpan { get; set; }
+
         public int MaxBlocks { get; set; }
 
         public int MaxContentBytes { get; set; }

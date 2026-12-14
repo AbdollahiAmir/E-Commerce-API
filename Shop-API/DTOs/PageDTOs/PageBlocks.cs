@@ -20,7 +20,79 @@ namespace Shop_API.DTOs.PageDTOs
     {
         public int Version { get; set; } = 1;
 
+        public PageSettings? Settings { get; set; }
+
         public List<PageBlock> Blocks { get; set; } = [];
+    }
+
+    public class PageSettings
+    {
+        public string? ContentWidth { get; set; }
+
+        public string? Background { get; set; }
+    }
+
+    public class SpacingBox
+    {
+        public string? Top { get; set; }
+
+        public string? Bottom { get; set; }
+
+        public string? Start { get; set; }
+
+        public string? End { get; set; }
+    }
+
+    public class BackgroundImageRef
+    {
+        public Guid MediaId { get; set; }
+
+        public string? Url { get; set; }
+    }
+
+    public class BlockStyle
+    {
+        public string? TextColor { get; set; }
+
+        public string? Background { get; set; }
+
+        public BackgroundImageRef? BackgroundImage { get; set; }
+
+        public string? BackgroundOverlay { get; set; }
+
+        public SpacingBox? Padding { get; set; }
+
+        public SpacingBox? Margin { get; set; }
+
+        public string? BorderWidth { get; set; }
+
+        public string? BorderColor { get; set; }
+
+        public string? BorderStyle { get; set; }
+
+        public string? Radius { get; set; }
+
+        public string? Shadow { get; set; }
+
+        public string? TextAlign { get; set; }
+
+        public string? MaxWidth { get; set; }
+    }
+
+    public class DeviceOverride
+    {
+        public bool? Hidden { get; set; }
+
+        public BlockStyle? Style { get; set; }
+    }
+
+    public class ResponsiveSettings
+    {
+        public DeviceOverride? Mobile { get; set; }
+
+        public DeviceOverride? Tablet { get; set; }
+
+        public DeviceOverride? Desktop { get; set; }
     }
 
     [JsonPolymorphic(TypeDiscriminatorPropertyName = "type")]
@@ -33,6 +105,7 @@ namespace Shop_API.DTOs.PageDTOs
     [JsonDerivedType(typeof(ContactFormBlock), "contactForm")]
     [JsonDerivedType(typeof(FaqBlock), "faq")]
     [JsonDerivedType(typeof(ColumnsBlock), "columns")]
+    [JsonDerivedType(typeof(ContainerBlock), "container")]
     [JsonDerivedType(typeof(GalleryBlock), "gallery")]
     [JsonDerivedType(typeof(FeaturesBlock), "features")]
     [JsonDerivedType(typeof(MapBlock), "map")]
@@ -43,6 +116,10 @@ namespace Shop_API.DTOs.PageDTOs
     public abstract class PageBlock
     {
         public string Id { get; set; } = string.Empty;
+
+        public BlockStyle? Style { get; set; }
+
+        public ResponsiveSettings? Responsive { get; set; }
     }
 
     public class ImageRef
@@ -173,12 +250,39 @@ namespace Shop_API.DTOs.PageDTOs
     public class ColumnItem
     {
         public List<PageBlock> Blocks { get; set; } = [];
+
+        public int? Span { get; set; }
+
+        public int? TabletSpan { get; set; }
+
+        public int? MobileSpan { get; set; }
+
+        public BlockStyle? Style { get; set; }
     }
 
     public class ColumnsProps
     {
         public List<ColumnItem> Columns { get; set; } = [];
+
+        public string? Gap { get; set; }
+
+        public string? MaxWidth { get; set; }
+
+        public string? StackOn { get; set; }
+
+        public string? VerticalAlign { get; set; }
     }
+
+    public class ContainerProps
+    {
+        public List<PageBlock> Blocks { get; set; } = [];
+
+        public string? MaxWidth { get; set; }
+
+        public string? Gap { get; set; }
+    }
+
+    public class ContainerBlock : PageBlock { public ContainerProps Props { get; set; } = new(); }
 
     public class ColumnsBlock : PageBlock { public ColumnsProps Props { get; set; } = new(); }
 

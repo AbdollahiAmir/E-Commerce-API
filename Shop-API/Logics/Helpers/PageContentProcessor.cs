@@ -26,6 +26,12 @@ namespace Shop_API.Logics.Helpers
 
         public const int MaxBytes = 256 * 1024;
 
+        public const int MaxLayoutDepth = 3;
+
+        public const int MaxChildren = 20;
+
+        public const int MaxColumnSpan = 12;
+
         private const int MaxHtmlLength = 20000;
 
         private static readonly Regex BlockId = new(@"^[A-Za-z0-9_-]{1,40}$", RegexOptions.Compiled);
@@ -39,7 +45,7 @@ namespace Shop_API.Logics.Helpers
         public static readonly IReadOnlyList<string> BlockTypes =
         [
             "hero", "richText", "image", "imageText", "cta", "contactInfo", "contactForm", "faq",
-            "columns", "gallery", "features", "map", "videoEmbed", "productList", "divider", "spacer"
+            "columns", "container", "gallery", "features", "map", "videoEmbed", "productList", "divider", "spacer"
         ];
 
         private static readonly Dictionary<Type, string> Labels = new()
@@ -53,6 +59,7 @@ namespace Shop_API.Logics.Helpers
             [typeof(ContactFormBlock)] = "فرم تماس",
             [typeof(FaqBlock)] = "سؤالات متداول",
             [typeof(ColumnsBlock)] = "ستون‌ها",
+            [typeof(ContainerBlock)] = "کانتینر",
             [typeof(GalleryBlock)] = "گالری",
             [typeof(FeaturesBlock)] = "ویژگی‌ها",
             [typeof(MapBlock)] = "نقشه",
@@ -148,20 +155,35 @@ namespace Shop_API.Logics.Helpers
             {
                 yield return block;
 
-                if (block is ColumnsBlock columns)
+                IEnumerable<PageBlock> children = block switch
                 {
-                    foreach (var child in Flatten(columns.Props.Columns.SelectMany(c => c.Blocks)))
-                    {
-                        yield return child;
-                    }
+                    ColumnsBlock columns => columns.Props.Columns.SelectMany(c => c.Blocks),
+                    ContainerBlock container => container.Props.Blocks,
+                    _ => []
+                };
+
+                foreach (var child in Flatten(children))
+                {
+                    yield return child;
                 }
+            }
+        }
+
+        private static void FillBackground(BlockStyle? style)
+        {
+            if (style?.BackgroundImage != null)
+            {
+                style.BackgroundImage.Url = MediaUrl(style.BackgroundImage.MediaId);
             }
         }
 
         private static void Decorate(PageBlock block)
         {
+            FillBackground(block.Style);
+
             switch (block)
             {
+                case ColumnsBlock b: foreach (var column in b.Props.Columns) { FillBackground(column.Style); } break;
                 case HeroBlock b: Fill(b.Props.Image); break;
                 case ImageBlock b: Fill(b.Props.Image); break;
                 case ImageTextBlock b: Fill(b.Props.Image); break;
@@ -217,11 +239,22 @@ namespace Shop_API.Logics.Helpers
 
             public HashSet<int> CategoryIds { get; } = new();
 
-            private ArgumentException Fail(string message) => new($"بلوک شماره {_index} («{_label}»): {message}");
+            private ArgumentException Fail(string message) => new(_index > 0 ? $"بلوک شماره {_index} («{_label}»): {message}" : $"«{_label}»: {message}");
 
             public void ValidateRoot(PageDocument document)
             {
                 document.Blocks ??= [];
+
+                if (document.Settings != null)
+                {
+                    _label = "تنظیمات صفحه";
+
+                    _index = 0;
+
+                    document.Settings.ContentWidth = Token(document.Settings.ContentWidth, EditorOptions.ContentWidth, "عرض محتوا");
+
+                    document.Settings.Background = Token(document.Settings.Background, EditorOptions.Palette, "رنگ پس‌زمینه‌ی صفحه");
+                }
 
                 var position = 0;
 
@@ -231,11 +264,11 @@ namespace Shop_API.Logics.Helpers
 
                     _index = position;
 
-                    Validate(block, true);
+                    Validate(block, 0);
                 }
             }
 
-            private void Validate(PageBlock? block, bool topLevel)
+            private void Validate(PageBlock? block, int depth)
             {
                 if (block == null)
                 {
@@ -276,14 +309,8 @@ namespace Shop_API.Logics.Helpers
                     case ContactInfoBlock b: ContactInfo(b.Props ?? throw Fail("props الزامی است.")); break;
                     case ContactFormBlock b: ContactForm(b.Props ?? throw Fail("props الزامی است.")); break;
                     case FaqBlock b: Faq(b.Props ?? throw Fail("props الزامی است.")); break;
-                    case ColumnsBlock b:
-                        if (!topLevel)
-                        {
-                            throw Fail("بلوک ستون‌ها را نمی‌توان داخل ستون قرار داد.");
-                        }
-
-                        Columns(b.Props ?? throw Fail("props الزامی است."));
-                        break;
+                    case ColumnsBlock b: Columns(b.Props ?? throw Fail("props الزامی است."), depth); break;
+                    case ContainerBlock b: Container(b.Props ?? throw Fail("props الزامی است."), depth); break;
                     case GalleryBlock b: Gallery(b.Props ?? throw Fail("props الزامی است.")); break;
                     case FeaturesBlock b: Features(b.Props ?? throw Fail("props الزامی است.")); break;
                     case MapBlock b: Map(b.Props ?? throw Fail("props الزامی است.")); break;
@@ -292,6 +319,164 @@ namespace Shop_API.Logics.Helpers
                     case DividerBlock b: b.Props ??= new(); break;
                     case SpacerBlock b: b.Props ??= new(); break;
                     default: throw Fail("نوع بلوک پشتیبانی نمی‌شود.");
+                }
+
+                block.Style = Style(block.Style, true);
+
+                Responsive(block.Responsive);
+            }
+
+            private string? Token(string? value, IReadOnlyList<string> allowed, string field)
+            {
+                var text = value?.Trim().ToLowerInvariant();
+
+                if (string.IsNullOrEmpty(text))
+                {
+                    return null;
+                }
+
+                return allowed.Contains(text) ? text : throw Fail($"مقدار «{field}» مجاز نیست.");
+            }
+
+            private SpacingBox? Box(SpacingBox? box, string field)
+            {
+                if (box == null)
+                {
+                    return null;
+                }
+
+                box.Top = Token(box.Top, EditorOptions.Spacing, field);
+                box.Bottom = Token(box.Bottom, EditorOptions.Spacing, field);
+                box.Start = Token(box.Start, EditorOptions.Spacing, field);
+                box.End = Token(box.End, EditorOptions.Spacing, field);
+
+                return box;
+            }
+
+            private BlockStyle? Style(BlockStyle? style, bool allowImage)
+            {
+                if (style == null)
+                {
+                    return null;
+                }
+
+                style.TextColor = Token(style.TextColor, EditorOptions.Palette, "رنگ متن");
+                style.Background = Token(style.Background, EditorOptions.Palette, "رنگ پس‌زمینه");
+                style.BackgroundOverlay = Token(style.BackgroundOverlay, EditorOptions.Overlay, "پوشش پس‌زمینه");
+                style.Padding = Box(style.Padding, "فاصله‌ی داخلی");
+                style.Margin = Box(style.Margin, "حاشیه");
+                style.BorderWidth = Token(style.BorderWidth, EditorOptions.BorderWidth, "ضخامت کادر");
+                style.BorderColor = Token(style.BorderColor, EditorOptions.Palette, "رنگ کادر");
+                style.BorderStyle = Token(style.BorderStyle, EditorOptions.BorderStyle, "نوع کادر");
+                style.Radius = Token(style.Radius, EditorOptions.Radius, "گوشه‌ها");
+                style.Shadow = Token(style.Shadow, EditorOptions.Shadow, "سایه");
+                style.TextAlign = Token(style.TextAlign, EditorOptions.TextAlign, "تراز متن");
+                style.MaxWidth = Token(style.MaxWidth, EditorOptions.ContentWidth, "حداکثر عرض");
+
+                if (style.BackgroundImage != null)
+                {
+                    if (!allowImage)
+                    {
+                        throw Fail("تصویر پس‌زمینه در تنظیمات واکنش‌گرا مجاز نیست.");
+                    }
+
+                    if (style.BackgroundImage.MediaId == Guid.Empty)
+                    {
+                        throw Fail("تصویر پس‌زمینه معتبر نیست.");
+                    }
+
+                    style.BackgroundImage.Url = null;
+
+                    MediaIds.Add(style.BackgroundImage.MediaId);
+                }
+
+                return style;
+            }
+
+            private void Responsive(ResponsiveSettings? settings)
+            {
+                if (settings == null)
+                {
+                    return;
+                }
+
+                foreach (var device in new[] { settings.Mobile, settings.Tablet, settings.Desktop })
+                {
+                    if (device != null)
+                    {
+                        device.Style = Style(device.Style, false);
+                    }
+                }
+
+                if (settings.Mobile?.Hidden == true && settings.Tablet?.Hidden == true && settings.Desktop?.Hidden == true)
+                {
+                    throw Fail("بلوک نمی‌تواند در هر سه دستگاه پنهان باشد.");
+                }
+            }
+
+            private void Children(List<PageBlock> blocks, int depth)
+            {
+                if (blocks.Count > MaxChildren)
+                {
+                    throw Fail($"هر ناحیه حداکثر {MaxChildren} بلوک می‌تواند داشته باشد.");
+                }
+
+                var parentIndex = _index;
+
+                var parentLabel = _label;
+
+                foreach (var child in blocks)
+                {
+                    Validate(child, depth);
+
+                    _index = parentIndex;
+
+                    _label = parentLabel;
+                }
+            }
+
+            private void EnsureLayoutDepth(int depth)
+            {
+                if (depth >= MaxLayoutDepth)
+                {
+                    throw Fail($"عمق تودرتویی ستون و کانتینر نباید بیشتر از {MaxLayoutDepth} سطح باشد.");
+                }
+            }
+
+            private void Container(ContainerProps p, int depth)
+            {
+                EnsureLayoutDepth(depth);
+
+                p.MaxWidth = Token(p.MaxWidth, EditorOptions.ContentWidth, "عرض کانتینر");
+                p.Gap = Token(p.Gap, EditorOptions.Spacing, "فاصله‌ی بین بلوک‌ها");
+
+                p.Blocks ??= [];
+
+                Children(p.Blocks, depth + 1);
+            }
+
+            private void CheckSpans(IEnumerable<int?> values, string field)
+            {
+                var list = values.ToList();
+
+                if (list.All(v => v == null))
+                {
+                    return;
+                }
+
+                if (list.Any(v => v == null))
+                {
+                    throw Fail($"{field} را برای همه‌ی ستون‌ها تعیین کنید یا برای هیچ‌کدام.");
+                }
+
+                if (list.Any(v => v is < 1 or > MaxColumnSpan))
+                {
+                    throw Fail($"{field} باید بین ۱ تا {MaxColumnSpan} باشد.");
+                }
+
+                if (list.Sum(v => v!.Value) > MaxColumnSpan)
+                {
+                    throw Fail($"جمع {field} نباید بیشتر از {MaxColumnSpan} باشد.");
                 }
             }
 
@@ -528,8 +713,10 @@ namespace Shop_API.Logics.Helpers
                 }
             }
 
-            private void Columns(ColumnsProps p)
+            private void Columns(ColumnsProps p, int depth)
             {
+                EnsureLayoutDepth(depth);
+
                 p.Columns ??= [];
 
                 if (p.Columns.Count is < 2 or > 4)
@@ -537,32 +724,22 @@ namespace Shop_API.Logics.Helpers
                     throw Fail("تعداد ستون‌ها باید بین ۲ تا ۴ باشد.");
                 }
 
-                var parentIndex = _index;
+                p.Gap = Token(p.Gap, EditorOptions.Spacing, "فاصله‌ی بین ستون‌ها");
+                p.MaxWidth = Token(p.MaxWidth, EditorOptions.ContentWidth, "عرض ستون‌ها");
+                p.StackOn = Token(p.StackOn, EditorOptions.StackOn, "نقطه‌ی زیرهم‌شدن ستون‌ها") ?? "mobile";
+                p.VerticalAlign = Token(p.VerticalAlign, EditorOptions.VerticalAlign, "تراز عمودی ستون‌ها");
 
-                var parentLabel = _label;
+                CheckSpans(p.Columns.Select(c => c.Span), "عرض ستون‌ها در دسکتاپ");
+                CheckSpans(p.Columns.Select(c => c.TabletSpan), "عرض ستون‌ها در تبلت");
+                CheckSpans(p.Columns.Select(c => c.MobileSpan), "عرض ستون‌ها در موبایل");
 
                 foreach (var column in p.Columns)
                 {
+                    column.Style = Style(column.Style, true);
+
                     column.Blocks ??= [];
 
-                    if (column.Blocks.Count > 10)
-                    {
-                        throw Fail("هر ستون حداکثر ۱۰ بلوک می‌تواند داشته باشد.");
-                    }
-
-                    foreach (var child in column.Blocks)
-                    {
-                        if (child is not (RichTextBlock or ImageBlock or CtaBlock))
-                        {
-                            throw Fail("داخل ستون فقط بلوک‌های متن، تصویر و فراخوان اقدام مجاز است.");
-                        }
-
-                        Validate(child, false);
-
-                        _index = parentIndex;
-
-                        _label = parentLabel;
-                    }
+                    Children(column.Blocks, depth + 1);
                 }
             }
 
