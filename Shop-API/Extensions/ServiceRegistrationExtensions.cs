@@ -80,6 +80,7 @@ public static class ServiceRegistrationExtensions
         services.AddScoped<IDashboardShortcutService, DashboardShortcutService>();
         services.AddScoped<Shop_API.Logics.IServices.IPageServices.IPageService, Shop_API.Logics.Services.PageServices.PageService>();
         services.AddScoped<Shop_API.Logics.IServices.IPageServices.IContactMessageService, Shop_API.Logics.Services.PageServices.ContactMessageService>();
+        services.AddScoped<Shop_API.Logics.IServices.IPageServices.IStaticPageService, Shop_API.Logics.Services.PageServices.StaticPageService>();
         services.AddScoped<IPageViewService, PageViewService>();
         services.AddScoped<IStoreService, StoreService>();
         services.AddScoped<IReturnService, ReturnService>();
