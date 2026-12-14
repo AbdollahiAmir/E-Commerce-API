@@ -19,18 +19,32 @@ namespace Shop_API.Logics.Helpers
             ["spacer"] = ["size"]
         };
 
-        public static PageCapabilitiesDto Capabilities(bool isLocked) => new()
+        public static PageCapabilitiesDto Capabilities(bool isSystem) => new()
         {
-            CanEditContent = !isLocked,
+            Editor = isSystem ? "structured" : "richText",
+            CanEditContent = true,
             CanEditSeo = true,
-            CanAddBlocks = !isLocked,
-            CanDeleteBlocks = !isLocked,
-            CanMoveBlocks = !isLocked,
-            CanEditStyles = !isLocked,
-            CanEditLayout = !isLocked,
-            CanEditSlug = !isLocked,
-            CanDelete = !isLocked
+            CanAddBlocks = false,
+            CanDeleteBlocks = false,
+            CanMoveBlocks = false,
+            CanEditStyles = false,
+            CanEditLayout = false,
+            CanEditSlug = !isSystem,
+            CanDelete = !isSystem,
+            CanUnpublish = !isSystem
         };
+
+        public static void EnsureRichTextOnly(string json)
+        {
+            var root = JsonNode.Parse(json) as JsonObject;
+
+            var blocks = root?["blocks"] as JsonArray;
+
+            if (blocks == null || blocks.Count > 1 || (blocks.Count == 1 && blocks[0]?["type"]?.GetValue<string>() != "richText"))
+            {
+                throw new ArgumentException("محتوای این صفحه باید فقط یک بلوک متن (richText) باشد.");
+            }
+        }
 
         public static void EnsureStructureUnchanged(string storedJson, string newJson)
         {

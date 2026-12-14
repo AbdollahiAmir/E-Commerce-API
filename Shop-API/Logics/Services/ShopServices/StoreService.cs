@@ -501,6 +501,24 @@ namespace Shop_API.Logics.Services.ShopServices
             return rows.Where(c => visible.Contains(c.Id)).ToList();
         }
 
+        public async Task<List<StoreCategoryDto>> GetBlockCategoriesAsync(string mode, IReadOnlyList<int> categoryIds, int count, CancellationToken cancellationToken = default)
+        {
+            var take = Math.Clamp(count, 1, 24);
+
+            var rows = await LoadCategoriesAsync(cancellationToken);
+
+            if (mode == "featured")
+            {
+                var byId = rows.ToDictionary(c => c.Id);
+
+                return categoryIds.Where(byId.ContainsKey).Select(id => byId[id]).Take(take).ToList();
+            }
+
+            var ids = rows.Select(c => c.Id).ToHashSet();
+
+            return rows.Where(c => c.ParentId == null || !ids.Contains(c.ParentId.Value)).Take(take).ToList();
+        }
+
         public async Task<IReadOnlyList<StoreCategoryDto>> GetCategoryTreeAsync(CancellationToken cancellationToken = default)
         {
             var rows = await LoadCategoriesAsync(cancellationToken);

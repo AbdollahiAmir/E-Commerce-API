@@ -9,6 +9,8 @@ namespace Shop_API.Logics.IServices.IShopServices
 
         Task<StoreFiltersDto> GetFiltersAsync(string? categorySlug, CancellationToken cancellationToken = default);
 
+        Task<List<StoreCategoryDto>> GetBlockCategoriesAsync(string mode, IReadOnlyList<int> categoryIds, int count, CancellationToken cancellationToken = default);
+
         Task<List<StoreProductListDto>> GetBlockProductsAsync(string mode, IReadOnlyList<int> productIds, int? categoryId, int count, CancellationToken cancellationToken = default);
 
         Task<StoreProductDto> GetProductAsync(string slug, CancellationToken cancellationToken = default);

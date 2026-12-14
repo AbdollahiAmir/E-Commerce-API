@@ -16,6 +16,10 @@ namespace Shop_API.DTOs.PageDTOs
 
     public enum ProductListMode { Featured, Category, Latest }
 
+    public enum CategoryListMode { Roots, Featured }
+
+    public enum BlogPostListMode { Latest, Featured, Category }
+
     public class PageDocument
     {
         public int Version { get; set; } = 1;
@@ -152,6 +156,8 @@ namespace Shop_API.DTOs.PageDTOs
     [JsonDerivedType(typeof(MapBlock), "map")]
     [JsonDerivedType(typeof(VideoEmbedBlock), "videoEmbed")]
     [JsonDerivedType(typeof(ProductListBlock), "productList")]
+    [JsonDerivedType(typeof(CategoryListBlock), "categoryList")]
+    [JsonDerivedType(typeof(BlogPostListBlock), "blogPostList")]
     [JsonDerivedType(typeof(DividerBlock), "divider")]
     [JsonDerivedType(typeof(SpacerBlock), "spacer")]
     public abstract class PageBlock
@@ -445,6 +451,74 @@ namespace Shop_API.DTOs.PageDTOs
     }
 
     public class ProductListBlock : PageBlock { public ProductListProps Props { get; set; } = new(); }
+
+    public class CategoryCard
+    {
+        public int Id { get; set; }
+
+        public string Name { get; set; } = null!;
+
+        public string Slug { get; set; } = null!;
+
+        public string? ImageUrl { get; set; }
+
+        public string? ImageAlt { get; set; }
+
+        public int ProductCount { get; set; }
+    }
+
+    public class CategoryListProps
+    {
+        public string? Title { get; set; }
+
+        public CategoryListMode Mode { get; set; } = CategoryListMode.Roots;
+
+        public List<int> CategoryIds { get; set; } = [];
+
+        public int Count { get; set; } = 6;
+
+        public List<CategoryCard>? Categories { get; set; }
+    }
+
+    public class CategoryListBlock : PageBlock { public CategoryListProps Props { get; set; } = new(); }
+
+    public class BlogPostCard
+    {
+        public int Id { get; set; }
+
+        public string Title { get; set; } = null!;
+
+        public string Slug { get; set; } = null!;
+
+        public string? Summary { get; set; }
+
+        public string? CoverUrl { get; set; }
+
+        public string? CoverAlt { get; set; }
+
+        public string? CategoryName { get; set; }
+
+        public string? CategorySlug { get; set; }
+
+        public DateTime? PublishedAt { get; set; }
+    }
+
+    public class BlogPostListProps
+    {
+        public string? Title { get; set; }
+
+        public BlogPostListMode Mode { get; set; } = BlogPostListMode.Latest;
+
+        public List<int> PostIds { get; set; } = [];
+
+        public int? CategoryId { get; set; }
+
+        public int Count { get; set; } = 6;
+
+        public List<BlogPostCard>? Posts { get; set; }
+    }
+
+    public class BlogPostListBlock : PageBlock { public BlogPostListProps Props { get; set; } = new(); }
 
     public class DividerProps
     {

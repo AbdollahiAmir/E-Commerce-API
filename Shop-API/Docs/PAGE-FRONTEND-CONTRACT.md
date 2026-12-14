@@ -14,35 +14,33 @@
 | پیش‌نمایش بدون ذخیره | `POST api/admin/pages/preview` |
 | گزینه‌ها و محدودیت‌ها | `GET api/admin/pages/config` |
 
-## تشخیص صفحه‌ی سیستمی
-`kind = "locked"` (و `isSystem = true`) یعنی صفحه‌ی سیستمی. صفحه‌های `home`، `products` و `blog` در فرانت کدنویسی شده‌اند و فقط به‌عنوان ورودی ثابت در لیست می‌آیند (محتوای Builder ندارند). Slug آن‌ها تغییر نمی‌کند و حذف نمی‌شوند و فقط سئو (`seoTitle`، `seoDescription`، `ogImageMediaId`) از `PUT .../content` قابل ذخیره است. همه‌ی صفحه‌های دیگر، از جمله `about` و `contact`، از نوع `builder` هستند و کاملاً قابل ساخت، ویرایش و حذف‌اند.
+## دو نوع صفحه (`capabilities.editor`)
 
-## نمونه‌ی لیست
+**۱. صفحه‌های سیستمی** (`home`، `products`، `blog`؛ `kind = "locked"`، `editor = "structured"`): ساختار آن‌ها در فرانت کدنویسی شده و بلوک‌هایشان با Seed ساخته می‌شود. فقط محتوای بلوک‌ها (متن، HTML، تصویر، لینک، دکمه، آیتم‌ها، تنظیمات منبع داده‌ی بلوک‌های پویا) و سئو قابل تغییر است. شناسه، نوع، ترتیب و تعداد بلوک‌ها، `style`، `responsive`، تنظیمات Flex و props چیدمانی تغییر نمی‌کنند. در صورت تغییر ساختار پاسخ `403` برمی‌گردد. Slug تغییر نمی‌کند، حذف و لغو انتشار هم مجاز نیست (`403`). ذخیره با `PUT api/admin/pages/{id}` (یا `PUT api/admin/pages/{id}/content`) و `rowVersion`.
+
+**۲. صفحه‌های عادی** (`kind = "builder"`، `editor = "richText"`): ادمین آن‌ها را می‌سازد و فقط با ویرایشگر متن/کد وارد می‌کند، مثل وبلاگ. محتوا باید دقیقاً یک بلوک `richText` باشد (یا خالی):
 ```json
-{
-  "items": [
-    { "id": 1, "slug": "home", "title": "صفحه اصلی", "status": "draft", "kind": "locked", "isSystem": true,
-      "capabilities": { "canEditContent": false, "canEditSeo": true, "canAddBlocks": false, "canDeleteBlocks": false, "canMoveBlocks": false,
-                        "canEditStyles": false, "canEditLayout": false, "canEditSlug": false, "canDelete": false },
-      "showInHeader": false, "showInFooter": false, "menuOrder": 0 },
-    { "id": 9, "slug": "faq", "title": "سوالات", "status": "published", "kind": "builder", "isSystem": false,
-      "capabilities": { "canEditContent": true, "canEditSeo": true, "canAddBlocks": true, "canDeleteBlocks": true, "canMoveBlocks": true,
-                        "canEditStyles": true, "canEditLayout": true, "canEditSlug": true, "canDelete": true } }
-  ],
-  "page": 1, "pageSize": 20, "totalCount": 2
-}
+{ "title": "قوانین", "slug": "rules", "content": { "version": 1, "blocks": [ { "id": "b1", "type": "richText", "props": { "html": "<div class=\"box\"><h2>عنوان</h2><p>متن</p></div>" } } ] } }
+```
+هر چیز غیر از این → `400`. HTML ورودی با همان sanitizer وبلاگ پاک‌سازی می‌شود (اسکریپت، iframe و رویدادها حذف می‌شوند). فرانت در خروجی عمومی `content.blocks[0].props.html` را داخل یک `div` نمایش می‌دهد. `canAddBlocks`، `canMoveBlocks`، `canEditStyles` و `canEditLayout` برای این صفحه‌ها `false` است. صفحه‌های قدیمی با محتوای چندبلوکی همچنان نمایش داده می‌شوند، ولی ذخیره‌ی بعدی باید با یک بلوک richText باشد.
+
+```json
+"capabilities": { "editor": "structured", "canEditContent": true, "canEditSeo": true, "canAddBlocks": false, "canDeleteBlocks": false, "canMoveBlocks": false,
+                  "canEditStyles": false, "canEditLayout": false, "canEditSlug": false, "canDelete": false, "canUnpublish": false }
 ```
 
-## صفحه‌ی Locked
-- جزئیات همان `GET api/admin/pages/{id}` است و `content` ساختار کامل بلوک‌ها را دارد.
-- ذخیره: `PUT api/admin/pages/{id}/content`
-```json
-{ "rowVersion": "AAAAAAAAB9E=", "seoTitle": null, "seoDescription": null, "ogImageMediaId": null, "content": { "version": 1, "blocks": [ ... ] } }
-```
-- در این صفحه‌ها `canEditContent = false` و `canEditSeo = true` است؛ بلوکی وجود ندارد و هر تلاش برای افزودن بلوک یا تغییر ساختار رد می‌شود. فقط فیلدهای سئو ذخیره می‌شوند.
-- اگر ساختار تغییر کند: `403` با پیام «ساختار، ترتیب، استایل و چیدمان صفحه‌های ثابت قابل تغییر نیست.»
-- `PUT api/admin/pages/{id}` روی صفحه‌ی Locked → `403`. `DELETE` روی Locked → `403`. `PUT .../content` روی صفحه‌ی Builder → `409`.
-- اعتبارسنجی محتوا مثل صفحه‌های Builder است (sanitize، لینک امن، رسانه).
+- خواندن عمومی: `GET api/pages/{slug}` برای همه، از جمله `home`، `products` و `blog`.
+- پیش‌نمایش (`POST api/admin/pages/preview`) همین قواعد را بر اساس Slug اعمال می‌کند.
+- منطق لیست محصولات و فیلترها و سبد خرید و لیست مقاله‌ها در فرانت و APIهای فعلی می‌ماند.
+
+## بلوک‌های پویا (داده هنگام نمایش از سرویس‌ها خوانده می‌شود)
+| type | props ورودی | خروجی اضافه |
+|---|---|---|
+| `productList` | `title`، `mode` (`latest` / `featured` / `category`)، `productIds`، `categoryId`، `count` (۱ تا ۲۴) | `products` |
+| `categoryList` | `title`، `mode` (`roots` / `featured`)، `categoryIds`، `count` (۱ تا ۲۴) | `categories` (id، name، slug، imageUrl، imageAlt، productCount) |
+| `blogPostList` | `title`، `mode` (`latest` / `featured` / `category`)، `postIds`، `categoryId` (دسته‌ی وبلاگ)، `count` (۱ تا ۲۴) | `posts` (id، title، slug، summary، coverUrl، coverAlt، categoryName، categorySlug، publishedAt) |
+
+فیلدهای خروجی (`products`، `categories`، `posts`) را فرانت نمی‌فرستد و در JSON ذخیره نمی‌شوند. محصول و مقاله‌ی غیرفعال یا منتشرنشده در خروجی عمومی نمی‌آید. پیش‌نمایش (`POST api/admin/pages/preview`) دقیقاً همین رندر را برای محتوای ذخیره‌نشده انجام می‌دهد.
 
 ## نمونه‌ی ساختار Flex
 ```json

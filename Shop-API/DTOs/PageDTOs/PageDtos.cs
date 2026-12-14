@@ -43,6 +43,8 @@ namespace Shop_API.DTOs.PageDTOs
 
     public class PageCapabilitiesDto
     {
+        public string Editor { get; set; } = "richText";
+
         public bool CanEditContent { get; set; }
 
         public bool CanEditSeo { get; set; }
@@ -60,6 +62,8 @@ namespace Shop_API.DTOs.PageDTOs
         public bool CanEditSlug { get; set; }
 
         public bool CanDelete { get; set; }
+
+        public bool CanUnpublish { get; set; }
     }
 
     public class SaveLockedPageContentDto

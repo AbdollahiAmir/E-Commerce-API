@@ -9,6 +9,7 @@ using Shop_API.Logics.Helpers;
 using Shop_API.Logics.IServices.IMediaServices;
 using Shop_API.Logics.IServices.IPageServices;
 using Shop_API.Logics.IServices.IShopServices;
+using Shop_API.Models.BlogModels;
 using Shop_API.Models.PageModels;
 using System.Text.Json;
 
@@ -92,6 +93,26 @@ namespace Shop_API.Logics.Services.PageServices
                 if (await _context.Products.CountAsync(p => ids.Contains(p.Id), cancellationToken) != ids.Count)
                 {
                     throw new ArgumentException("یک یا چند محصول انتخاب‌شده در بلوک‌ها وجود ندارند.");
+                }
+            }
+
+            if (content.BlogPostIds.Count > 0)
+            {
+                var ids = content.BlogPostIds.ToList();
+
+                if (await _context.BlogPosts.CountAsync(p => ids.Contains(p.Id) && p.DeletedAt == null, cancellationToken) != ids.Count)
+                {
+                    throw new ArgumentException("یک یا چند مقاله‌ی انتخاب‌شده در بلوک‌ها وجود ندارند.");
+                }
+            }
+
+            if (content.BlogCategoryIds.Count > 0)
+            {
+                var ids = content.BlogCategoryIds.ToList();
+
+                if (await _context.BlogCategories.CountAsync(c => ids.Contains(c.Id), cancellationToken) != ids.Count)
+                {
+                    throw new ArgumentException("یک یا چند دسته‌بندی وبلاگ انتخاب‌شده در بلوک‌ها وجود ندارند.");
                 }
             }
 
@@ -193,6 +214,8 @@ namespace Shop_API.Logics.Services.PageServices
             {
                 await EnsureMediaAsync(prepared.MediaIds, cancellationToken);
 
+                LockedPageGuard.EnsureRichTextOnly(prepared.Content.Json);
+
                 var slug = await ResolveSlugForCreateAsync(dto.Slug, prepared.Title, cancellationToken);
 
                 var page = new Page
@@ -268,7 +291,7 @@ namespace Shop_API.Logics.Services.PageServices
 
                 if (!page.IsSystem)
                 {
-                    throw new ConflictException("این مسیر فقط برای صفحه‌های ثابت است. صفحه‌های Builder را با PUT api/admin/pages/{id} ذخیره کنید.");
+                    throw new ConflictException("این مسیر فقط برای صفحه‌های سیستمی است. صفحه‌های Builder را با PUT api/admin/pages/{id} ذخیره کنید.");
                 }
 
                 RowVersionGuard.EnsureCurrent(page.RowVersion, dto.RowVersion);
@@ -332,12 +355,16 @@ namespace Shop_API.Logics.Services.PageServices
 
                 var page = await _context.Pages.Include(p => p.Images).FirstAsync(p => p.Id == id, cancellationToken);
 
+                RowVersionGuard.EnsureCurrent(page.RowVersion, dto.RowVersion);
+
                 if (page.IsSystem)
                 {
-                    throw new ForbiddenException("صفحه‌های ثابت فقط از مسیر PUT api/admin/pages/{id}/content و فقط در بخش محتوا قابل ویرایش‌اند.");
+                    LockedPageGuard.EnsureStructureUnchanged(page.ContentJson, prepared.Content.Json);
                 }
-
-                RowVersionGuard.EnsureCurrent(page.RowVersion, dto.RowVersion);
+                else
+                {
+                    LockedPageGuard.EnsureRichTextOnly(prepared.Content.Json);
+                }
 
                 var oldMedia = page.Images.Select(i => i.MediaId).ToHashSet();
 
@@ -411,6 +438,11 @@ namespace Shop_API.Logics.Services.PageServices
                 if (rowVersion != null)
                 {
                     RowVersionGuard.EnsureCurrent(page.RowVersion, rowVersion);
+                }
+
+                if (!publish && page.IsSystem)
+                {
+                    throw new ForbiddenException("صفحه‌های سیستمی همیشه منتشر می‌مانند و نمی‌توان انتشارشان را لغو کرد.");
                 }
 
                 var now = DateTime.UtcNow;
@@ -576,6 +608,81 @@ namespace Shop_API.Logics.Services.PageServices
 
         private async Task<JsonElement> FinishRenderAsync(PageDocument document, CancellationToken cancellationToken)
         {
+            var now = DateTime.UtcNow;
+
+            foreach (var block in PageContentProcessor.AllBlocks(document).OfType<CategoryListBlock>())
+            {
+                var props = block.Props;
+
+                var cats = await _store.GetBlockCategoriesAsync(props.Mode == CategoryListMode.Featured ? "featured" : "roots", props.CategoryIds, props.Count, cancellationToken);
+
+                props.Categories = cats.Select(c => new CategoryCard
+                {
+                    Id = c.Id,
+                    Name = c.Name,
+                    Slug = c.Slug,
+                    ImageUrl = c.ImageMediaId.HasValue ? PageContentProcessor.MediaUrl(c.ImageMediaId.Value) + "?thumbnail=true" : null,
+                    ImageAlt = c.ImageAlt,
+                    ProductCount = c.ProductCount
+                }).ToList();
+            }
+
+            foreach (var block in PageContentProcessor.AllBlocks(document).OfType<BlogPostListBlock>())
+            {
+                var props = block.Props;
+
+                var query = _context.BlogPosts.AsNoTracking().Where(p => p.DeletedAt == null && p.Status == BlogPostStatus.Published && p.PublishedAt <= now);
+
+                if (props.Mode == BlogPostListMode.Featured)
+                {
+                    var ids = props.PostIds;
+
+                    query = query.Where(p => ids.Contains(p.Id));
+                }
+                else if (props.Mode == BlogPostListMode.Category)
+                {
+                    var categoryId = props.CategoryId;
+
+                    query = query.Where(p => p.CategoryId == categoryId);
+                }
+
+                var rows = await query
+                    .OrderByDescending(p => p.PublishedAt)
+                    .ThenByDescending(p => p.Id)
+                    .Take(props.Mode == BlogPostListMode.Featured ? 24 : props.Count)
+                    .Select(p => new
+                    {
+                        p.Id,
+                        p.Title,
+                        p.Slug,
+                        p.Summary,
+                        p.CoverMediaId,
+                        p.CoverAlt,
+                        CategoryName = p.Category != null ? p.Category.Name : null,
+                        CategorySlug = p.Category != null ? p.Category.Slug : null,
+                        p.PublishedAt
+                    })
+                    .ToListAsync(cancellationToken);
+
+                if (props.Mode == BlogPostListMode.Featured)
+                {
+                    rows = props.PostIds.Select(id => rows.FirstOrDefault(r => r.Id == id)).Where(r => r != null).Select(r => r!).ToList();
+                }
+
+                props.Posts = rows.Select(r => new BlogPostCard
+                {
+                    Id = r.Id,
+                    Title = r.Title,
+                    Slug = r.Slug,
+                    Summary = r.Summary,
+                    CoverUrl = r.CoverMediaId.HasValue ? PageContentProcessor.MediaUrl(r.CoverMediaId.Value) + "?thumbnail=true" : null,
+                    CoverAlt = r.CoverAlt,
+                    CategoryName = r.CategoryName,
+                    CategorySlug = r.CategorySlug,
+                    PublishedAt = r.PublishedAt
+                }).ToList();
+            }
+
             foreach (var block in PageContentProcessor.AllBlocks(document).OfType<ProductListBlock>())
             {
                 var props = block.Props;
@@ -612,9 +719,23 @@ namespace Shop_API.Logics.Services.PageServices
 
             await EnsureMediaExistsAsync(prepared.MediaIds, cancellationToken);
 
-            var document = PageContentProcessor.ParseStored(prepared.Content.Json);
-
             var normalized = PageSlugHelper.Normalize(dto.Slug);
+
+            var stored = normalized.Length == 0 ? null : await _context.Pages.AsNoTracking()
+                .Where(p => p.Slug == normalized)
+                .Select(p => new { p.IsSystem, p.ContentJson })
+                .FirstOrDefaultAsync(cancellationToken);
+
+            if (stored is { IsSystem: true })
+            {
+                LockedPageGuard.EnsureStructureUnchanged(stored.ContentJson, prepared.Content.Json);
+            }
+            else
+            {
+                LockedPageGuard.EnsureRichTextOnly(prepared.Content.Json);
+            }
+
+            var document = PageContentProcessor.ParseStored(prepared.Content.Json);
 
             return new PublicPageDto
             {
@@ -635,7 +756,7 @@ namespace Shop_API.Logics.Services.PageServices
 
             var stamp = await _context.Pages
                 .AsNoTracking()
-                .Where(p => p.Slug == normalized && p.Status == PageStatus.Published && !p.IsSystem)
+                .Where(p => p.Slug == normalized && p.Status == PageStatus.Published)
                 .Select(p => new { p.Id, Updated = p.UpdatedAt ?? p.CreatedAt })
                 .FirstOrDefaultAsync(cancellationToken)
                 ?? throw new NotFoundException(NotFoundMessage);

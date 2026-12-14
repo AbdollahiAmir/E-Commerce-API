@@ -19,6 +19,10 @@ namespace Shop_API.Logics.Helpers
         public HashSet<int> ProductIds { get; } = new();
 
         public HashSet<int> CategoryIds { get; } = new();
+
+        public HashSet<int> BlogPostIds { get; } = new();
+
+        public HashSet<int> BlogCategoryIds { get; } = new();
     }
 
     public static class PageContentProcessor
@@ -76,6 +80,8 @@ namespace Shop_API.Logics.Helpers
             [typeof(MapBlock)] = "نقشه",
             [typeof(VideoEmbedBlock)] = "ویدیو",
             [typeof(ProductListBlock)] = "فهرست محصولات",
+            [typeof(CategoryListBlock)] = "فهرست دسته‌بندی‌ها",
+            [typeof(BlogPostListBlock)] = "فهرست مقالات",
             [typeof(DividerBlock)] = "جداکننده",
             [typeof(SpacerBlock)] = "فاصله"
         };
@@ -137,6 +143,8 @@ namespace Shop_API.Logics.Helpers
             result.MediaIds.UnionWith(context.MediaIds);
             result.ProductIds.UnionWith(context.ProductIds);
             result.CategoryIds.UnionWith(context.CategoryIds);
+            result.BlogPostIds.UnionWith(context.BlogPostIds);
+            result.BlogCategoryIds.UnionWith(context.BlogCategoryIds);
 
             if (Encoding.UTF8.GetByteCount(result.Json) > MaxBytes)
             {
@@ -263,6 +271,10 @@ namespace Shop_API.Logics.Helpers
 
             public HashSet<int> CategoryIds { get; } = new();
 
+            public HashSet<int> BlogPostIds { get; } = new();
+
+            public HashSet<int> BlogCategoryIds { get; } = new();
+
             private ArgumentException Fail(string message) => new(_index > 0 ? $"بلوک شماره {_index} («{_label}»): {message}" : $"«{_label}»: {message}");
 
             public void ValidateRoot(PageDocument document)
@@ -345,6 +357,8 @@ namespace Shop_API.Logics.Helpers
                     case MapBlock b: Map(b.Props ?? throw Fail("props الزامی است.")); break;
                     case VideoEmbedBlock b: Video(b.Props ?? throw Fail("props الزامی است.")); break;
                     case ProductListBlock b: Products(b.Props ?? throw Fail("props الزامی است.")); break;
+                    case CategoryListBlock b: Categories(b.Props ?? throw Fail("props الزامی است.")); break;
+                    case BlogPostListBlock b: BlogPosts(b.Props ?? throw Fail("props الزامی است.")); break;
                     case DividerBlock b: b.Props ??= new(); break;
                     case SpacerBlock b: b.Props ??= new(); break;
                     default: throw Fail("نوع بلوک پشتیبانی نمی‌شود.");
@@ -1002,6 +1016,77 @@ namespace Shop_API.Logics.Helpers
                 p.VideoId = id;
 
                 p.EmbedUrl = null;
+            }
+
+            private void Categories(CategoryListProps p)
+            {
+                p.Title = Text(p.Title, 100, "عنوان");
+
+                p.Categories = null;
+
+                if (p.Count is < 1 or > 24)
+                {
+                    throw Fail("تعداد دسته‌بندی‌ها باید بین ۱ تا ۲۴ باشد.");
+                }
+
+                p.CategoryIds = (p.CategoryIds ?? []).Distinct().ToList();
+
+                if (p.Mode == CategoryListMode.Featured)
+                {
+                    if (p.CategoryIds.Count is < 1 or > 24)
+                    {
+                        throw Fail("برای حالت منتخب، ۱ تا ۲۴ دسته‌بندی انتخاب کنید.");
+                    }
+
+                    CategoryIds.UnionWith(p.CategoryIds);
+                }
+                else
+                {
+                    p.CategoryIds = [];
+                }
+            }
+
+            private void BlogPosts(BlogPostListProps p)
+            {
+                p.Title = Text(p.Title, 100, "عنوان");
+
+                p.Posts = null;
+
+                if (p.Count is < 1 or > 24)
+                {
+                    throw Fail("تعداد مقاله‌ها باید بین ۱ تا ۲۴ باشد.");
+                }
+
+                p.PostIds = (p.PostIds ?? []).Distinct().ToList();
+
+                if (p.Mode == BlogPostListMode.Featured)
+                {
+                    if (p.PostIds.Count is < 1 or > 24)
+                    {
+                        throw Fail("برای حالت منتخب، ۱ تا ۲۴ مقاله انتخاب کنید.");
+                    }
+
+                    BlogPostIds.UnionWith(p.PostIds);
+
+                    p.CategoryId = null;
+                }
+                else if (p.Mode == BlogPostListMode.Category)
+                {
+                    if (p.CategoryId is null or <= 0)
+                    {
+                        throw Fail("برای حالت دسته‌بندی، یک دسته‌بندی وبلاگ انتخاب کنید.");
+                    }
+
+                    BlogCategoryIds.Add(p.CategoryId.Value);
+
+                    p.PostIds = [];
+                }
+                else
+                {
+                    p.PostIds = [];
+
+                    p.CategoryId = null;
+                }
             }
 
             private void Products(ProductListProps p)

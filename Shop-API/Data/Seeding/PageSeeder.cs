@@ -42,6 +42,13 @@ namespace Shop_API.Data.Seeding
                         changed = true;
                     }
 
+                    if (existing.Status != PageStatus.Published)
+                    {
+                        existing.Status = PageStatus.Published;
+                        existing.PublishedAt ??= DateTime.UtcNow;
+                        changed = true;
+                    }
+
                     if (changed)
                     {
                         await context.SaveChangesAsync();
@@ -55,7 +62,8 @@ namespace Shop_API.Data.Seeding
                     Slug = definition.Slug,
                     Title = definition.Title,
                     IsSystem = true,
-                    Status = PageStatus.Draft,
+                    Status = PageStatus.Published,
+                    PublishedAt = DateTime.UtcNow,
                     ContentJson = definition.ContentJson(),
                     ShowInFooter = false,
                     MenuOrder = definition.Order,
