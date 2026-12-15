@@ -1616,6 +1616,60 @@ namespace Shop_API.Migrations
                     b.ToTable("PageImages", (string)null);
                 });
 
+            modelBuilder.Entity("Shop_API.Models.PageModels.StaticPageSlot", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Alt")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<Guid?>("MediaId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("PageKey")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<string>("SlotKey")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
+                    b.Property<string>("Text")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("UpdatedByUserId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Url")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("MediaId");
+
+                    b.HasIndex("PageKey", "SlotKey")
+                        .IsUnique();
+
+                    b.ToTable("StaticPageSlots", (string)null);
+                });
+
             modelBuilder.Entity("Shop_API.Models.ProductModels.Brand", b =>
                 {
                     b.Property<int>("Id")
@@ -2973,6 +3027,16 @@ namespace Shop_API.Migrations
                     b.Navigation("Page");
                 });
 
+            modelBuilder.Entity("Shop_API.Models.PageModels.StaticPageSlot", b =>
+                {
+                    b.HasOne("Shop_API.Models.MediaModels.Media", "Media")
+                        .WithMany("StaticPageSlots")
+                        .HasForeignKey("MediaId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Media");
+                });
+
             modelBuilder.Entity("Shop_API.Models.ProductModels.Brand", b =>
                 {
                     b.HasOne("Shop_API.Models.MediaModels.Media", "LogoMedia")
@@ -3225,6 +3289,8 @@ namespace Shop_API.Migrations
                     b.Navigation("SiteFavicons");
 
                     b.Navigation("SiteLogos");
+
+                    b.Navigation("StaticPageSlots");
                 });
 
             modelBuilder.Entity("Shop_API.Models.OrderModels.Order", b =>
