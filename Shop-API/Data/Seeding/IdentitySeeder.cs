@@ -63,8 +63,7 @@ namespace Shop_API.Data.Seeding
                 .FirstAsync();
 
             await context.UserRoles
-                .Where(ur => ur.RoleId == customerRoleId
-                    && context.UserRoles.Any(other => other.UserId == ur.UserId && other.RoleId != customerRoleId))
+                .Where(ur => ur.RoleId == customerRoleId && context.UserRoles.Any(other => other.UserId == ur.UserId && other.RoleId != customerRoleId))
                 .ExecuteDeleteAsync();
         }
 

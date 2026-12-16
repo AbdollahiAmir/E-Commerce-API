@@ -58,8 +58,7 @@ public static class ServiceRegistrationExtensions
 
     public static IServiceCollection AddShopAppServices(this IServiceCollection services)
     {
-        services.AddHttpClient<IPaymentGateway, ZarinpalGateway>(client =>
-            client.Timeout = TimeSpan.FromSeconds(15));
+        services.AddHttpClient<IPaymentGateway, ZarinpalGateway>(client => client.Timeout = TimeSpan.FromSeconds(15));
 
         services.AddScoped<ILocationService, LocationService>();
         services.AddScoped<IAddressService, AddressService>();

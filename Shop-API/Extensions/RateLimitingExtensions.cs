@@ -18,10 +18,7 @@ public static class RateLimitingExtensions
 
     private static void AddPerClientPolicy(RateLimiterOptions options, string name, int permitLimit)
     {
-        options.AddPolicy(name, httpContext =>
-            RateLimitPartition.GetFixedWindowLimiter(
-                PartitionKey(httpContext),
-                _ => new FixedWindowRateLimiterOptions
+        options.AddPolicy(name, httpContext => RateLimitPartition.GetFixedWindowLimiter(PartitionKey(httpContext),  _ => new FixedWindowRateLimiterOptions
                 {
                     PermitLimit = permitLimit,
                     Window = TimeSpan.FromMinutes(1),
@@ -50,10 +47,7 @@ public static class RateLimitingExtensions
                     cancellationToken);
             };
 
-            options.AddPolicy(RateLimitPolicies.Auth, httpContext =>
-                RateLimitPartition.GetFixedWindowLimiter(
-                    httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
-                    _ => new FixedWindowRateLimiterOptions
+            options.AddPolicy(RateLimitPolicies.Auth, httpContext => RateLimitPartition.GetFixedWindowLimiter(httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown", _ => new FixedWindowRateLimiterOptions
                     {
                         PermitLimit = 20,
                         Window = TimeSpan.FromMinutes(1),
@@ -66,10 +60,7 @@ public static class RateLimitingExtensions
             AddPerClientPolicy(options, RateLimitPolicies.Returns, 5);
             AddPerClientPolicy(options, RateLimitPolicies.Uploads, 30);
 
-            options.AddPolicy(RateLimitPolicies.Contact, httpContext =>
-                RateLimitPartition.GetFixedWindowLimiter(
-                    httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
-                    _ => new FixedWindowRateLimiterOptions
+            options.AddPolicy(RateLimitPolicies.Contact, httpContext => RateLimitPartition.GetFixedWindowLimiter(httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown", _ => new FixedWindowRateLimiterOptions
                     {
                         PermitLimit = 5,
                         Window = TimeSpan.FromMinutes(10),

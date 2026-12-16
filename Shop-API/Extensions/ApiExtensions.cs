@@ -8,8 +8,7 @@ public static class ApiExtensions
     {
         services.AddControllers();
 
-        services.AddOpenApi(options =>
-            options.AddDocumentTransformer<BearerSecuritySchemeTransformer>());
+        services.AddOpenApi(options => options.AddDocumentTransformer<BearerSecuritySchemeTransformer>());
 
         services.AddProblemDetails(options =>
         {
