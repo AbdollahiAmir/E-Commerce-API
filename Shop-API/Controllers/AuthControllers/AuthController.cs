@@ -3,7 +3,8 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Shop_API.Constants;
 using Shop_API.DTOs.AuthDTOs;
-using Shop_API.Logics.Helpers;
+using Shop_API.Logics.Helpers.CommonHelpers;
+using Shop_API.Logics.Helpers.ProductHelpers;
 using Shop_API.Logics.IServices.IAuthServices;
 
 namespace Shop_API.Controllers.AuthControllers

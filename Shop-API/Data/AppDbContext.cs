@@ -2,18 +2,26 @@
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using Shop_API.Models.AnalyticsModels;
+using Shop_API.Models.AttributeModels;
 using Shop_API.Models.AuthModels;
 using Shop_API.Models.BlogModels;
+using Shop_API.Models.BrandModels;
+using Shop_API.Models.CartModels;
+using Shop_API.Models.CategoryModels;
+using Shop_API.Models.DashboardModels;
 using Shop_API.Models.DiscountModels;
+using Shop_API.Models.DownloadModels;
 using Shop_API.Models.FileModels;
 using Shop_API.Models.OrderModels;
-using Shop_API.Models.OrderModels.CartModels;
-using Shop_API.Models.ProductModels;
-using Shop_API.Models.DashboardModels;
 using Shop_API.Models.PageModels;
+using Shop_API.Models.PaymentModels;
+using Shop_API.Models.ProductModels;
+using Shop_API.Models.ReturnModels;
 using Shop_API.Models.SecurityModels;
 using Shop_API.Models.SettingModels;
 using Shop_API.Models.ShippingModels;
+using Shop_API.Models.SiteModels;
+using Shop_API.Models.VariantModels;
 
 namespace Shop_API.Data;
 

@@ -4,7 +4,8 @@ using Microsoft.AspNetCore.RateLimiting;
 using Shop_API.Constants;
 using Shop_API.DTOs.BlogDTOs;
 using Shop_API.DTOs.MediaDTOs;
-using Shop_API.Logics.Helpers;
+using Shop_API.Logics.Helpers.CommonHelpers;
+using Shop_API.Logics.Helpers.ProductHelpers;
 using Shop_API.Logics.IServices.IBlogServices;
 
 namespace Shop_API.Controllers.BlogControllers

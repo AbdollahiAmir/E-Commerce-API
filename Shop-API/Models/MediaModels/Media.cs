@@ -1,6 +1,10 @@
 ﻿using Shop_API.Models.BlogModels;
+using Shop_API.Models.BrandModels;
+using Shop_API.Models.CategoryModels;
 using Shop_API.Models.ProductModels;
 using Shop_API.Models.SettingModels;
+using Shop_API.Models.SiteModels;
+using Shop_API.Models.VariantModels;
 
 namespace Shop_API.Models.MediaModels
 {

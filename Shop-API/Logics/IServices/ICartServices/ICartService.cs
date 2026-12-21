@@ -1,0 +1,17 @@
+﻿using Shop_API.DTOs.CartDTOs;
+
+namespace Shop_API.Logics.IServices.ICartServices
+{
+    public interface ICartService
+    {
+        Task<CartDto> GetAsync(int userId, CancellationToken cancellationToken = default);
+
+        Task<CartDto> SetItemAsync(int userId, int variantId, int quantity, CancellationToken cancellationToken = default);
+
+        Task<CartDto> RemoveItemAsync(int userId, int variantId, CancellationToken cancellationToken = default);
+
+        Task ClearAsync(int userId, CancellationToken cancellationToken = default);
+
+        Task<MergeCartResultDto> MergeAsync(int userId, MergeCartDto dto, CancellationToken cancellationToken = default);
+    }
+}

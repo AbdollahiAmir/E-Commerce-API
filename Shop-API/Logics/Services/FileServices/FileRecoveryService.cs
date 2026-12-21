@@ -1,6 +1,6 @@
 ﻿using Shop_API.Constants;
 using Shop_API.Logics.IServices.IFileServices;
-using Shop_API.Logics.IServices.IShopServices;
+using Shop_API.Logics.IServices.ISettingServices;
 
 namespace Shop_API.Logics.Services.FileServices
 {

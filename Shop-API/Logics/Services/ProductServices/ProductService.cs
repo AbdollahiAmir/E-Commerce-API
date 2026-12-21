@@ -1,15 +1,25 @@
 ﻿using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
-using Shop_API.Data;
 using Shop_API.DTOs.MediaDTOs;
 using Shop_API.DTOs.ProductDTOs;
+using Shop_API.Data;
 using Shop_API.Exceptions;
-using Shop_API.Logics.Helpers;
+using Shop_API.Logics.Helpers.CategoryHelpers;
+using Shop_API.Logics.Helpers.CommonHelpers;
+using Shop_API.Logics.Helpers.ProductHelpers;
+using Shop_API.Logics.Helpers.VariantHelpers;
 using Shop_API.Logics.IServices.IAuthServices;
 using Shop_API.Logics.IServices.IMediaServices;
 using Shop_API.Logics.IServices.IProductServices;
+using Shop_API.Logics.IServices.IVariantServices;
+using Shop_API.Logics.Services.VariantServices;
+using Shop_API.Models.AttributeModels;
+using Shop_API.Models.BrandModels;
+using Shop_API.Models.CategoryModels;
+using Shop_API.Models.DownloadModels;
 using Shop_API.Models.OrderModels;
 using Shop_API.Models.ProductModels;
+using Shop_API.Models.VariantModels;
 
 namespace Shop_API.Logics.Services.ProductServices
 {

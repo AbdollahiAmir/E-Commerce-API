@@ -1,5 +1,7 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using Shop_API.Models.AttributeModels;
+using Shop_API.Models.BrandModels;
 using Shop_API.Models.ProductModels;
 
 namespace Shop_API.Data.Configuration.ProductConfigurations

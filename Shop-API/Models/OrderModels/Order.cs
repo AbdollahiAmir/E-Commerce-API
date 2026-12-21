@@ -1,4 +1,7 @@
-﻿namespace Shop_API.Models.OrderModels
+﻿using Shop_API.Models.PaymentModels;
+using Shop_API.Models.ReturnModels;
+
+namespace Shop_API.Models.OrderModels
 {
     public class Order
     {

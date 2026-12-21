@@ -1,4 +1,10 @@
-﻿namespace Shop_API.Models.ProductModels
+﻿using Shop_API.Models.AttributeModels;
+using Shop_API.Models.BrandModels;
+using Shop_API.Models.CategoryModels;
+using Shop_API.Models.DownloadModels;
+using Shop_API.Models.VariantModels;
+
+namespace Shop_API.Models.ProductModels
 {
     public class Product
     {

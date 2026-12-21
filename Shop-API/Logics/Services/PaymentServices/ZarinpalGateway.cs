@@ -1,6 +1,6 @@
 ﻿using Microsoft.Extensions.Options;
 using Shop_API.Exceptions;
-using Shop_API.Logics.IServices.IShopServices;
+using Shop_API.Logics.IServices.IPaymentServices;
 using Shop_API.Options;
 using System.Text.Json;
 

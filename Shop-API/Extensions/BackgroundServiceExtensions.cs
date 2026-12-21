@@ -1,7 +1,9 @@
-﻿using Shop_API.Logics.Services.AuthServices;
-using Shop_API.Logics.Services.MediaServices;
+﻿using Shop_API.Logics.Helpers.OrderHelpers;
+using Shop_API.Logics.Services.AuthServices;
 using Shop_API.Logics.Services.FileServices;
-using Shop_API.Logics.Services.ShopServices;
+using Shop_API.Logics.Services.MediaServices;
+using Shop_API.Logics.Services.OrderServices;
+using Shop_API.Logics.Services.SecurityServices;
 
 namespace Shop_API.Extensions;
 

@@ -1001,7 +1001,7 @@ namespace Shop_API.Migrations
                         });
                 });
 
-            modelBuilder.Entity("Shop_API.Models.OrderModels.CartModels.CartItem", b =>
+            modelBuilder.Entity("Shop_API.Models.CartModels.CartItem", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -1034,7 +1034,7 @@ namespace Shop_API.Migrations
                         });
                 });
 
-            modelBuilder.Entity("Shop_API.Models.OrderModels.DownloadRecord", b =>
+            modelBuilder.Entity("Shop_API.Models.DownloadModels.DownloadRecord", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -1278,7 +1278,7 @@ namespace Shop_API.Migrations
                     b.ToTable("OrderStatusHistories", (string)null);
                 });
 
-            modelBuilder.Entity("Shop_API.Models.OrderModels.Payment", b =>
+            modelBuilder.Entity("Shop_API.Models.PaymentModels.Payment", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -1349,7 +1349,7 @@ namespace Shop_API.Migrations
                     b.ToTable("Payments", (string)null);
                 });
 
-            modelBuilder.Entity("Shop_API.Models.OrderModels.ReturnItem", b =>
+            modelBuilder.Entity("Shop_API.Models.ReturnModels.ReturnItem", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -1382,7 +1382,7 @@ namespace Shop_API.Migrations
                         });
                 });
 
-            modelBuilder.Entity("Shop_API.Models.OrderModels.ReturnRequest", b =>
+            modelBuilder.Entity("Shop_API.Models.ReturnModels.ReturnRequest", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -1673,7 +1673,7 @@ namespace Shop_API.Migrations
                     b.ToTable("StaticPageSlots", (string)null);
                 });
 
-            modelBuilder.Entity("Shop_API.Models.ProductModels.Brand", b =>
+            modelBuilder.Entity("Shop_API.Models.BrandModels.Brand", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -1746,7 +1746,7 @@ namespace Shop_API.Migrations
                     b.ToTable("Brands", (string)null);
                 });
 
-            modelBuilder.Entity("Shop_API.Models.ProductModels.Category", b =>
+            modelBuilder.Entity("Shop_API.Models.CategoryModels.Category", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -1902,7 +1902,7 @@ namespace Shop_API.Migrations
                     b.ToTable("Products", (string)null);
                 });
 
-            modelBuilder.Entity("Shop_API.Models.ProductModels.ProductAttribute", b =>
+            modelBuilder.Entity("Shop_API.Models.AttributeModels.ProductAttribute", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -1950,7 +1950,7 @@ namespace Shop_API.Migrations
                     b.ToTable("ProductAttributes", (string)null);
                 });
 
-            modelBuilder.Entity("Shop_API.Models.ProductModels.ProductFile", b =>
+            modelBuilder.Entity("Shop_API.Models.DownloadModels.ProductFile", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -2044,7 +2044,7 @@ namespace Shop_API.Migrations
                         });
                 });
 
-            modelBuilder.Entity("Shop_API.Models.ProductModels.ProductVariant", b =>
+            modelBuilder.Entity("Shop_API.Models.VariantModels.ProductVariant", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -2125,7 +2125,7 @@ namespace Shop_API.Migrations
                         });
                 });
 
-            modelBuilder.Entity("Shop_API.Models.ProductModels.ProductVariantImage", b =>
+            modelBuilder.Entity("Shop_API.Models.VariantModels.ProductVariantImage", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -2179,7 +2179,7 @@ namespace Shop_API.Migrations
                         });
                 });
 
-            modelBuilder.Entity("Shop_API.Models.ProductModels.VariantAttribute", b =>
+            modelBuilder.Entity("Shop_API.Models.VariantModels.VariantAttribute", b =>
                 {
                     b.Property<int>("ProductVariantId")
                         .HasColumnType("int");
@@ -2335,7 +2335,7 @@ namespace Shop_API.Migrations
                     b.ToTable("AppSettings", (string)null);
                 });
 
-            modelBuilder.Entity("Shop_API.Models.SettingModels.SiteAppearance", b =>
+            modelBuilder.Entity("Shop_API.Models.SiteModels.SiteAppearance", b =>
                 {
                     b.Property<int>("Id")
                         .HasColumnType("int");
@@ -2399,7 +2399,7 @@ namespace Shop_API.Migrations
                         });
                 });
 
-            modelBuilder.Entity("Shop_API.Models.SettingModels.StoreProfile", b =>
+            modelBuilder.Entity("Shop_API.Models.SiteModels.StoreProfile", b =>
                 {
                     b.Property<int>("Id")
                         .HasColumnType("int");
@@ -2645,7 +2645,7 @@ namespace Shop_API.Migrations
 
             modelBuilder.Entity("ProductCategories", b =>
                 {
-                    b.HasOne("Shop_API.Models.ProductModels.Category", null)
+                    b.HasOne("Shop_API.Models.CategoryModels.Category", null)
                         .WithMany()
                         .HasForeignKey("CategoryId")
                         .OnDelete(DeleteBehavior.Restrict)
@@ -2797,7 +2797,7 @@ namespace Shop_API.Migrations
 
             modelBuilder.Entity("Shop_API.Models.DiscountModels.DiscountBrand", b =>
                 {
-                    b.HasOne("Shop_API.Models.ProductModels.Brand", null)
+                    b.HasOne("Shop_API.Models.BrandModels.Brand", null)
                         .WithMany()
                         .HasForeignKey("BrandId")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -2814,7 +2814,7 @@ namespace Shop_API.Migrations
 
             modelBuilder.Entity("Shop_API.Models.DiscountModels.DiscountCategory", b =>
                 {
-                    b.HasOne("Shop_API.Models.ProductModels.Category", null)
+                    b.HasOne("Shop_API.Models.CategoryModels.Category", null)
                         .WithMany()
                         .HasForeignKey("CategoryId")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -2863,9 +2863,9 @@ namespace Shop_API.Migrations
                     b.Navigation("Discount");
                 });
 
-            modelBuilder.Entity("Shop_API.Models.OrderModels.CartModels.CartItem", b =>
+            modelBuilder.Entity("Shop_API.Models.CartModels.CartItem", b =>
                 {
-                    b.HasOne("Shop_API.Models.ProductModels.ProductVariant", "ProductVariant")
+                    b.HasOne("Shop_API.Models.VariantModels.ProductVariant", "ProductVariant")
                         .WithMany()
                         .HasForeignKey("ProductVariantId")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -2880,7 +2880,7 @@ namespace Shop_API.Migrations
                     b.Navigation("ProductVariant");
                 });
 
-            modelBuilder.Entity("Shop_API.Models.OrderModels.DownloadRecord", b =>
+            modelBuilder.Entity("Shop_API.Models.DownloadModels.DownloadRecord", b =>
                 {
                     b.HasOne("Shop_API.Models.OrderModels.OrderItem", "OrderItem")
                         .WithMany()
@@ -2888,7 +2888,7 @@ namespace Shop_API.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
-                    b.HasOne("Shop_API.Models.ProductModels.ProductFile", "ProductFile")
+                    b.HasOne("Shop_API.Models.DownloadModels.ProductFile", "ProductFile")
                         .WithMany()
                         .HasForeignKey("ProductFileId")
                         .OnDelete(DeleteBehavior.Restrict)
@@ -2921,7 +2921,7 @@ namespace Shop_API.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
-                    b.HasOne("Shop_API.Models.ProductModels.ProductVariant", "ProductVariant")
+                    b.HasOne("Shop_API.Models.VariantModels.ProductVariant", "ProductVariant")
                         .WithMany()
                         .HasForeignKey("ProductVariantId")
                         .OnDelete(DeleteBehavior.SetNull);
@@ -2945,7 +2945,7 @@ namespace Shop_API.Migrations
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("Shop_API.Models.OrderModels.Payment", b =>
+            modelBuilder.Entity("Shop_API.Models.PaymentModels.Payment", b =>
                 {
                     b.HasOne("Shop_API.Models.OrderModels.Order", "Order")
                         .WithMany("Payments")
@@ -2961,7 +2961,7 @@ namespace Shop_API.Migrations
                     b.Navigation("Order");
                 });
 
-            modelBuilder.Entity("Shop_API.Models.OrderModels.ReturnItem", b =>
+            modelBuilder.Entity("Shop_API.Models.ReturnModels.ReturnItem", b =>
                 {
                     b.HasOne("Shop_API.Models.OrderModels.OrderItem", "OrderItem")
                         .WithMany()
@@ -2969,7 +2969,7 @@ namespace Shop_API.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.HasOne("Shop_API.Models.OrderModels.ReturnRequest", "ReturnRequest")
+                    b.HasOne("Shop_API.Models.ReturnModels.ReturnRequest", "ReturnRequest")
                         .WithMany("Items")
                         .HasForeignKey("ReturnRequestId")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -2980,7 +2980,7 @@ namespace Shop_API.Migrations
                     b.Navigation("ReturnRequest");
                 });
 
-            modelBuilder.Entity("Shop_API.Models.OrderModels.ReturnRequest", b =>
+            modelBuilder.Entity("Shop_API.Models.ReturnModels.ReturnRequest", b =>
                 {
                     b.HasOne("Shop_API.Models.AuthModels.ApplicationUser", null)
                         .WithMany()
@@ -3040,7 +3040,7 @@ namespace Shop_API.Migrations
                     b.Navigation("Media");
                 });
 
-            modelBuilder.Entity("Shop_API.Models.ProductModels.Brand", b =>
+            modelBuilder.Entity("Shop_API.Models.BrandModels.Brand", b =>
                 {
                     b.HasOne("Shop_API.Models.MediaModels.Media", "LogoMedia")
                         .WithMany("BrandLogos")
@@ -3050,14 +3050,14 @@ namespace Shop_API.Migrations
                     b.Navigation("LogoMedia");
                 });
 
-            modelBuilder.Entity("Shop_API.Models.ProductModels.Category", b =>
+            modelBuilder.Entity("Shop_API.Models.CategoryModels.Category", b =>
                 {
                     b.HasOne("Shop_API.Models.MediaModels.Media", "ImageMedia")
                         .WithMany("CategoryImages")
                         .HasForeignKey("ImageMediaId")
                         .OnDelete(DeleteBehavior.Restrict);
 
-                    b.HasOne("Shop_API.Models.ProductModels.Category", "ParentCategory")
+                    b.HasOne("Shop_API.Models.CategoryModels.Category", "ParentCategory")
                         .WithMany("ChildCategories")
                         .HasForeignKey("ParentCategoryId")
                         .OnDelete(DeleteBehavior.Restrict);
@@ -3069,7 +3069,7 @@ namespace Shop_API.Migrations
 
             modelBuilder.Entity("Shop_API.Models.ProductModels.Product", b =>
                 {
-                    b.HasOne("Shop_API.Models.ProductModels.Brand", "Brand")
+                    b.HasOne("Shop_API.Models.BrandModels.Brand", "Brand")
                         .WithMany("Products")
                         .HasForeignKey("BrandId")
                         .OnDelete(DeleteBehavior.Restrict);
@@ -3077,7 +3077,7 @@ namespace Shop_API.Migrations
                     b.Navigation("Brand");
                 });
 
-            modelBuilder.Entity("Shop_API.Models.ProductModels.ProductFile", b =>
+            modelBuilder.Entity("Shop_API.Models.DownloadModels.ProductFile", b =>
                 {
                     b.HasOne("Shop_API.Models.FileModels.FileAsset", "FileAsset")
                         .WithMany("ProductFiles")
@@ -3114,7 +3114,7 @@ namespace Shop_API.Migrations
                     b.Navigation("Product");
                 });
 
-            modelBuilder.Entity("Shop_API.Models.ProductModels.ProductVariant", b =>
+            modelBuilder.Entity("Shop_API.Models.VariantModels.ProductVariant", b =>
                 {
                     b.HasOne("Shop_API.Models.ProductModels.Product", "Product")
                         .WithMany("Variants")
@@ -3125,7 +3125,7 @@ namespace Shop_API.Migrations
                     b.Navigation("Product");
                 });
 
-            modelBuilder.Entity("Shop_API.Models.ProductModels.ProductVariantImage", b =>
+            modelBuilder.Entity("Shop_API.Models.VariantModels.ProductVariantImage", b =>
                 {
                     b.HasOne("Shop_API.Models.MediaModels.Media", "Media")
                         .WithMany("ProductVariantImages")
@@ -3133,7 +3133,7 @@ namespace Shop_API.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.HasOne("Shop_API.Models.ProductModels.ProductVariant", "ProductVariant")
+                    b.HasOne("Shop_API.Models.VariantModels.ProductVariant", "ProductVariant")
                         .WithMany("Images")
                         .HasForeignKey("ProductVariantId")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -3144,15 +3144,15 @@ namespace Shop_API.Migrations
                     b.Navigation("ProductVariant");
                 });
 
-            modelBuilder.Entity("Shop_API.Models.ProductModels.VariantAttribute", b =>
+            modelBuilder.Entity("Shop_API.Models.VariantModels.VariantAttribute", b =>
                 {
-                    b.HasOne("Shop_API.Models.ProductModels.ProductAttribute", "ProductAttribute")
+                    b.HasOne("Shop_API.Models.AttributeModels.ProductAttribute", "ProductAttribute")
                         .WithMany("VariantAttributes")
                         .HasForeignKey("ProductAttributeId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.HasOne("Shop_API.Models.ProductModels.ProductVariant", "ProductVariant")
+                    b.HasOne("Shop_API.Models.VariantModels.ProductVariant", "ProductVariant")
                         .WithMany("AttributeValues")
                         .HasForeignKey("ProductVariantId")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -3171,7 +3171,7 @@ namespace Shop_API.Migrations
                         .OnDelete(DeleteBehavior.Restrict);
                 });
 
-            modelBuilder.Entity("Shop_API.Models.SettingModels.SiteAppearance", b =>
+            modelBuilder.Entity("Shop_API.Models.SiteModels.SiteAppearance", b =>
                 {
                     b.HasOne("Shop_API.Models.MediaModels.Media", "FaviconMedia")
                         .WithMany("SiteFavicons")
@@ -3193,7 +3193,7 @@ namespace Shop_API.Migrations
                     b.Navigation("LogoMedia");
                 });
 
-            modelBuilder.Entity("Shop_API.Models.SettingModels.StoreProfile", b =>
+            modelBuilder.Entity("Shop_API.Models.SiteModels.StoreProfile", b =>
                 {
                     b.HasOne("Shop_API.Models.AuthModels.ApplicationUser", null)
                         .WithMany()
@@ -3307,7 +3307,7 @@ namespace Shop_API.Migrations
                     b.Navigation("Returns");
                 });
 
-            modelBuilder.Entity("Shop_API.Models.OrderModels.ReturnRequest", b =>
+            modelBuilder.Entity("Shop_API.Models.ReturnModels.ReturnRequest", b =>
                 {
                     b.Navigation("Items");
                 });
@@ -3317,12 +3317,12 @@ namespace Shop_API.Migrations
                     b.Navigation("Images");
                 });
 
-            modelBuilder.Entity("Shop_API.Models.ProductModels.Brand", b =>
+            modelBuilder.Entity("Shop_API.Models.BrandModels.Brand", b =>
                 {
                     b.Navigation("Products");
                 });
 
-            modelBuilder.Entity("Shop_API.Models.ProductModels.Category", b =>
+            modelBuilder.Entity("Shop_API.Models.CategoryModels.Category", b =>
                 {
                     b.Navigation("ChildCategories");
                 });
@@ -3336,12 +3336,12 @@ namespace Shop_API.Migrations
                     b.Navigation("Variants");
                 });
 
-            modelBuilder.Entity("Shop_API.Models.ProductModels.ProductAttribute", b =>
+            modelBuilder.Entity("Shop_API.Models.AttributeModels.ProductAttribute", b =>
                 {
                     b.Navigation("VariantAttributes");
                 });
 
-            modelBuilder.Entity("Shop_API.Models.ProductModels.ProductVariant", b =>
+            modelBuilder.Entity("Shop_API.Models.VariantModels.ProductVariant", b =>
                 {
                     b.Navigation("AttributeValues");
 

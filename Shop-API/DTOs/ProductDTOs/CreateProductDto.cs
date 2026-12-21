@@ -1,5 +1,5 @@
-﻿using Shop_API.Models.ProductModels;
-using Shop_API.DTOs.VariantDTOs;
+﻿using Shop_API.DTOs.VariantDTOs;
+using Shop_API.Models.ProductModels;
 using System.ComponentModel.DataAnnotations;
 
 namespace Shop_API.DTOs.ProductDTOs

@@ -1,4 +1,5 @@
-﻿using Shop_API.Models.ProductModels;
+﻿using Shop_API.Models.BrandModels;
+using Shop_API.Models.ProductModels;
 
 namespace Shop_API.DTOs.StoreDTOs
 {

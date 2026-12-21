@@ -1,7 +1,8 @@
 ﻿using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Shop_API.Constants;
-using Shop_API.Logics.Helpers;
+using Shop_API.Logics.Helpers.CommonHelpers;
+using Shop_API.Logics.Helpers.ProductHelpers;
 using Shop_API.Models.AuthModels;
 
 namespace Shop_API.Data.Seeding
