@@ -1,4 +1,5 @@
-﻿namespace Shop_API.Constants
+﻿
+namespace Shop_API.Constants
 {
     public sealed record ThemeColorDefinition(string Key, string DisplayName, string Group, string DefaultLight, string DefaultDark);
 
@@ -9,52 +10,58 @@
 
         public static readonly IReadOnlyList<ThemeColorDefinition> All =
         [
-            new("background", "پس‌زمینه‌ی صفحه", "پایه", "#ffffff", "#0f1115"),
-            new("surface", "پس‌زمینه‌ی بخش‌ها", "پایه", "#f7f8fa", "#171a21"),
-            new("surface-alt", "پس‌زمینه‌ی دوم بخش‌ها", "پایه", "#eef0f4", "#1f232c"),
-            new("border", "حاشیه", "پایه", "#d9dde4", "#2e3440"),
-            new("divider", "خط جداکننده", "پایه", "#e8ebf0", "#262b35"),
-            new("overlay", "لایه‌ی تیره‌ی پشت پنجره‌ها", "پایه", "#00000080", "#000000b3"),
-            new("shadow", "سایه", "پایه", "#0000001f", "#00000066"),
-            new("text", "متن اصلی", "متن", "#1c2024", "#e8eaed"),
-            new("text-muted", "متن کم‌رنگ", "متن", "#5f6773", "#9aa3b0"),
-            new("heading", "عنوان‌ها", "متن", "#101214", "#ffffff"),
-            new("link", "پیوند", "متن", "#1d4ed8", "#8ab4ff"),
-            new("link-hover", "پیوند هنگام اشاره", "متن", "#1e3a8a", "#b4ceff"),
-            new("primary", "دکمه‌ی اصلی", "دکمه", "#2563eb", "#4f83f1"),
-            new("primary-hover", "دکمه‌ی اصلی هنگام اشاره", "دکمه", "#1d4ed8", "#6b98f5"),
-            new("on-primary", "متن دکمه‌ی اصلی", "دکمه", "#ffffff", "#0b1020"),
-            new("secondary", "دکمه‌ی فرعی", "دکمه", "#e5e7eb", "#2e3440"),
-            new("secondary-hover", "دکمه‌ی فرعی هنگام اشاره", "دکمه", "#d1d5db", "#3b4252"),
-            new("on-secondary", "متن دکمه‌ی فرعی", "دکمه", "#1c2024", "#e8eaed"),
-            new("accent", "رنگ تأکیدی", "دکمه", "#f59e0b", "#fbbf24"),
-            new("disabled-background", "پس‌زمینه‌ی غیرفعال", "دکمه", "#e5e7eb", "#262b35"),
-            new("disabled-text", "متن غیرفعال", "دکمه", "#9ca3af", "#6b7280"),
-            new("input-background", "پس‌زمینه‌ی فیلد", "فرم", "#ffffff", "#12151b"),
-            new("input-text", "متن فیلد", "فرم", "#1c2024", "#e8eaed"),
-            new("input-border", "حاشیه‌ی فیلد", "فرم", "#c7ccd5", "#3b4252"),
-            new("input-placeholder", "متن راهنمای فیلد", "فرم", "#8a929e", "#737c8a"),
-            new("focus-ring", "حاشیه‌ی فوکوس", "فرم", "#3b82f6", "#8ab4ff"),
-            new("header-background", "پس‌زمینه‌ی سربرگ", "سربرگ و پابرگ", "#ffffff", "#13161c"),
-            new("header-text", "متن سربرگ", "سربرگ و پابرگ", "#1c2024", "#e8eaed"),
-            new("footer-background", "پس‌زمینه‌ی پابرگ", "سربرگ و پابرگ", "#111827", "#0a0c10"),
-            new("footer-text", "متن پابرگ", "سربرگ و پابرگ", "#d1d5db", "#b6bdc9"),
-            new("card-background", "پس‌زمینه‌ی کارت", "فروشگاه", "#ffffff", "#171a21"),
-            new("card-border", "حاشیه‌ی کارت", "فروشگاه", "#e5e7eb", "#2e3440"),
-            new("price", "قیمت", "فروشگاه", "#101214", "#ffffff"),
-            new("price-old", "قیمت قبلی (خط‌خورده)", "فروشگاه", "#8a929e", "#737c8a"),
-            new("badge-background", "پس‌زمینه‌ی برچسب تخفیف", "فروشگاه", "#dc2626", "#f87171"),
-            new("badge-text", "متن برچسب تخفیف", "فروشگاه", "#ffffff", "#1a0b0b"),
-            new("rating-star", "ستاره‌ی امتیاز", "فروشگاه", "#f59e0b", "#fbbf24"),
-            new("skeleton", "جایگاه بارگذاری", "فروشگاه", "#e5e7eb", "#262b35"),
-            new("success", "موفقیت", "پیام‌ها", "#15803d", "#4ade80"),
-            new("success-background", "پس‌زمینه‌ی موفقیت", "پیام‌ها", "#dcfce7", "#12291c"),
-            new("warning", "هشدار", "پیام‌ها", "#a16207", "#facc15"),
-            new("warning-background", "پس‌زمینه‌ی هشدار", "پیام‌ها", "#fef9c3", "#2b2410"),
-            new("error", "خطا", "پیام‌ها", "#b91c1c", "#f87171"),
-            new("error-background", "پس‌زمینه‌ی خطا", "پیام‌ها", "#fee2e2", "#2d1517"),
-            new("info", "اطلاع", "پیام‌ها", "#0369a1", "#38bdf8"),
-            new("info-background", "پس‌زمینه‌ی اطلاع", "پیام‌ها", "#e0f2fe", "#0f2533")
+            new("background", "پس‌زمینه‌ی صفحه", "پایه", "#F8F9F7", "#111713"),
+            new("surface", "پس‌زمینه‌ی بخش‌ها", "پایه", "#F0F3EF", "#19211C"),
+            new("surface-alt", "پس‌زمینه‌ی دوم بخش‌ها", "پایه", "#E6EBE6", "#222D26"),
+            new("border", "حاشیه", "پایه", "#D5DDD5", "#35443A"),
+            new("divider", "خط جداکننده", "پایه", "#E4E9E3", "#29352D"),
+            new("overlay", "لایه‌ی تیره‌ی پشت پنجره‌ها", "پایه", "#00000080", "#000000B3"),
+            new("shadow", "سایه", "پایه", "#26382D1F", "#00000066"),
+
+            new("text", "متن اصلی", "متن", "#29332D", "#E2E9E2"),
+            new("text-muted", "متن کم‌رنگ", "متن", "#748078", "#A1ADA3"),
+            new("heading", "عنوان‌ها", "متن", "#202B24", "#F3F6F2"),
+            new("link", "پیوند", "متن", "#536B5E", "#A2BFAE"),
+            new("link-hover", "پیوند هنگام اشاره", "متن", "#3E5648", "#C0D4C5"),
+
+            new("primary", "دکمه‌ی اصلی", "دکمه", "#687C72", "#8EA99A"),
+            new("primary-hover", "دکمه‌ی اصلی هنگام اشاره", "دکمه", "#566A60", "#A2BBAE"),
+            new("on-primary", "متن دکمه‌ی اصلی", "دکمه", "#FFFFFF", "#17231B"),
+            new("secondary", "دکمه‌ی فرعی", "دکمه", "#E4EAE4", "#2D3B32"),
+            new("secondary-hover", "دکمه‌ی فرعی هنگام اشاره", "دکمه", "#D5DED5", "#3B4B40"),
+            new("on-secondary", "متن دکمه‌ی فرعی", "دکمه", "#29332D", "#E5ECE5"),
+            new("accent", "رنگ تأکیدی", "دکمه", "#B77B52", "#D39A70"),
+            new("disabled-background", "پس‌زمینه‌ی غیرفعال", "دکمه", "#E5E9E4", "#29332C"),
+            new("disabled-text", "متن غیرفعال", "دکمه", "#A0AAA1", "#707E73"),
+
+            new("input-background", "پس‌زمینه‌ی فیلد", "فرم", "#FFFFFF", "#172019"),
+            new("input-text", "متن فیلد", "فرم", "#29332D", "#E2E9E2"),
+            new("input-border", "حاشیه‌ی فیلد", "فرم", "#C8D2C9", "#405044"),
+            new("input-placeholder", "متن راهنمای فیلد", "فرم", "#8D9990", "#829087"),
+            new("focus-ring", "حاشیه‌ی فوکوس", "فرم", "#829A8B", "#A2BFAE"),
+
+            new("header-background", "پس‌زمینه‌ی سربرگ", "سربرگ و پابرگ", "#F8F9F7", "#151E18"),
+            new("header-text", "متن سربرگ", "سربرگ و پابرگ", "#29332D", "#E2E9E2"),
+            new("footer-background", "پس‌زمینه‌ی پابرگ", "سربرگ و پابرگ", "#26382E", "#0C120E"),
+            new("footer-text", "متن پابرگ", "سربرگ و پابرگ", "#E1E9E1", "#C3CEC4"),
+
+            new("card-background", "پس‌زمینه‌ی کارت", "فروشگاه", "#FFFFFF", "#19211C"),
+            new("card-border", "حاشیه‌ی کارت", "فروشگاه", "#E0E6DF", "#35443A"),
+            new("price", "قیمت", "فروشگاه", "#293D31", "#E4EEE5"),
+            new("price-old", "قیمت قبلی (خط‌خورده)", "فروشگاه", "#89948B", "#89978C"),
+            new("badge-background", "پس‌زمینه‌ی برچسب تخفیف", "فروشگاه", "#A94F46", "#C76C61"),
+            new("badge-text", "متن برچسب تخفیف", "فروشگاه", "#FFFFFF", "#FFFFFF"),
+            new("rating-star", "ستاره‌ی امتیاز", "فروشگاه", "#C28B4F", "#D5A76B"),
+            new("skeleton", "جایگاه بارگذاری", "فروشگاه", "#E6EBE5", "#2B382F"),
+
+            new("success", "موفقیت", "پیام‌ها", "#397B52", "#83C99A"),
+            new("success-background", "پس‌زمینه‌ی موفقیت", "پیام‌ها", "#E5F1E7", "#1C3324"),
+            new("warning", "هشدار", "پیام‌ها", "#94651D", "#E6BE70"),
+            new("warning-background", "پس‌زمینه‌ی هشدار", "پیام‌ها", "#F6EEDB", "#392D19"),
+            new("error", "خطا", "پیام‌ها", "#AE4944", "#E58C83"),
+            new("error-background", "پس‌زمینه‌ی خطا", "پیام‌ها", "#F7E7E4", "#3A211F"),
+            new("info", "اطلاع", "پیام‌ها", "#477B83", "#83C4CC"),
+            new("info-background", "پس‌زمینه‌ی اطلاع", "پیام‌ها", "#E5F0F0", "#1C3033")
         ];
     }
 }
