@@ -173,6 +173,7 @@ namespace Shop_API.Logics.Services.BrandServices
                     Slug = b.Slug,
                     Description = b.Description,
                     LogoMediaId = b.LogoMediaId,
+                    LogoAlt = b.LogoAlt,
                     IsActive = b.IsActive,
                     CreatedAt = b.CreatedAt,
                     UpdatedAt = b.UpdatedAt
