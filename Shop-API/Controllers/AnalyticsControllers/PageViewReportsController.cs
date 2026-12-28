@@ -4,7 +4,6 @@ using Shop_API.Constants;
 using Shop_API.DTOs.AnalyticsDTOs;
 using Shop_API.Exceptions;
 using Shop_API.Logics.Helpers.CommonHelpers;
-using Shop_API.Logics.Helpers.ProductHelpers;
 using Shop_API.Logics.IServices.IAnalyticsServices;
 using Shop_API.Logics.IServices.IAuthServices;
 using Shop_API.Models.AnalyticsModels;

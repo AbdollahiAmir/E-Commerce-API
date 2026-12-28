@@ -1,6 +1,4 @@
-﻿using Shop_API.Logics.Helpers.CommonHelpers;
-using Shop_API.Logics.Helpers.PageHelpers;
-using Shop_API.Logics.Helpers.ProductHelpers;
+﻿using Shop_API.Logics.Helpers.PageHelpers;
 
 namespace Shop_API.Constants
 {

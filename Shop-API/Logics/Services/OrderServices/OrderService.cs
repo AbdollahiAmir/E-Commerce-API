@@ -1,8 +1,8 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using Shop_API.Constants;
+using Shop_API.Data;
 using Shop_API.DTOs.MediaDTOs;
 using Shop_API.DTOs.OrderDTOs;
-using Shop_API.Data;
 using Shop_API.Exceptions;
 using Shop_API.Logics.Helpers.CommonHelpers;
 using Shop_API.Logics.Helpers.OrderHelpers;
@@ -11,13 +11,11 @@ using Shop_API.Logics.IServices.IDiscountServices;
 using Shop_API.Logics.IServices.IOrderServices;
 using Shop_API.Logics.IServices.ISettingServices;
 using Shop_API.Logics.Services.CartServices;
-using Shop_API.Models.AttributeModels;
 using Shop_API.Models.CartModels;
 using Shop_API.Models.OrderModels;
 using Shop_API.Models.PaymentModels;
 using Shop_API.Models.ProductModels;
 using Shop_API.Models.ShippingModels;
-using Shop_API.Models.VariantModels;
 
 namespace Shop_API.Logics.Services.OrderServices
 {

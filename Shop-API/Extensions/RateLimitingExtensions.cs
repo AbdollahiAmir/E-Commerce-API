@@ -18,12 +18,12 @@ public static class RateLimitingExtensions
 
     private static void AddPerClientPolicy(RateLimiterOptions options, string name, int permitLimit)
     {
-        options.AddPolicy(name, httpContext => RateLimitPartition.GetFixedWindowLimiter(PartitionKey(httpContext),  _ => new FixedWindowRateLimiterOptions
-                {
-                    PermitLimit = permitLimit,
-                    Window = TimeSpan.FromMinutes(1),
-                    QueueLimit = 0
-                }));
+        options.AddPolicy(name, httpContext => RateLimitPartition.GetFixedWindowLimiter(PartitionKey(httpContext), _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = permitLimit,
+            Window = TimeSpan.FromMinutes(1),
+            QueueLimit = 0
+        }));
     }
 
     public static IServiceCollection AddApplicationRateLimiting(this IServiceCollection services)
@@ -48,11 +48,11 @@ public static class RateLimitingExtensions
             };
 
             options.AddPolicy(RateLimitPolicies.Auth, httpContext => RateLimitPartition.GetFixedWindowLimiter(httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown", _ => new FixedWindowRateLimiterOptions
-                    {
-                        PermitLimit = 20,
-                        Window = TimeSpan.FromMinutes(1),
-                        QueueLimit = 0
-                    }));
+            {
+                PermitLimit = 20,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0
+            }));
 
             AddPerClientPolicy(options, RateLimitPolicies.Checkout, 10);
             AddPerClientPolicy(options, RateLimitPolicies.Public, 120);
@@ -61,11 +61,11 @@ public static class RateLimitingExtensions
             AddPerClientPolicy(options, RateLimitPolicies.Uploads, 30);
 
             options.AddPolicy(RateLimitPolicies.Contact, httpContext => RateLimitPartition.GetFixedWindowLimiter(httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown", _ => new FixedWindowRateLimiterOptions
-                    {
-                        PermitLimit = 5,
-                        Window = TimeSpan.FromMinutes(10),
-                        QueueLimit = 0
-                    }));
+            {
+                PermitLimit = 5,
+                Window = TimeSpan.FromMinutes(10),
+                QueueLimit = 0
+            }));
         });
 
         return services;

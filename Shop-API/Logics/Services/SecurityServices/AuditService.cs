@@ -1,7 +1,6 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using Shop_API.Data;
 using Shop_API.Logics.Helpers.CommonHelpers;
-using Shop_API.Logics.Helpers.ProductHelpers;
 using Shop_API.Logics.IServices.IAuthServices;
 using Shop_API.Logics.IServices.ISecurityServices;
 using Shop_API.Models.SecurityModels;

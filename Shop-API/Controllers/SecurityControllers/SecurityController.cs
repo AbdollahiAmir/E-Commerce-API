@@ -4,8 +4,6 @@ using Shop_API.Constants;
 using Shop_API.DTOs.MediaDTOs;
 using Shop_API.DTOs.SecurityDTOs;
 using Shop_API.Logics.Helpers.CommonHelpers;
-using Shop_API.Logics.Helpers.ProductHelpers;
-using Shop_API.Logics.IServices.IAuthServices;
 using Shop_API.Logics.IServices.ISecurityServices;
 
 namespace Shop_API.Controllers.SecurityControllers

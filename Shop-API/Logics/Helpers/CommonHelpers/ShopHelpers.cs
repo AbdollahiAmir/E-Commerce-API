@@ -2,7 +2,6 @@
 using Shop_API.Data;
 using Shop_API.Exceptions;
 using Shop_API.Logics.Helpers.VariantHelpers;
-using Shop_API.Models.AttributeModels;
 using Shop_API.Models.ProductModels;
 
 namespace Shop_API.Logics.Helpers.CommonHelpers

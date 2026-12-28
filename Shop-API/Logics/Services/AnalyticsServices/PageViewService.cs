@@ -1,14 +1,10 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
-using Shop_API.DTOs.AnalyticsDTOs;
 using Shop_API.Data;
+using Shop_API.DTOs.AnalyticsDTOs;
 using Shop_API.Exceptions;
 using Shop_API.Logics.IServices.IAnalyticsServices;
 using Shop_API.Models.AnalyticsModels;
-using Shop_API.Models.AttributeModels;
-using Shop_API.Models.BlogModels;
-using Shop_API.Models.BrandModels;
-using Shop_API.Models.CategoryModels;
 using Shop_API.Models.ProductModels;
 
 namespace Shop_API.Logics.Services.AnalyticsServices

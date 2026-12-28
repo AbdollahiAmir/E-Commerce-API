@@ -1,9 +1,7 @@
 ﻿using Microsoft.EntityFrameworkCore;
-using Shop_API.DTOs.ReportDTOs;
 using Shop_API.Data;
+using Shop_API.DTOs.ReportDTOs;
 using Shop_API.Logics.IServices.IReportServices;
-using Shop_API.Models.AttributeModels;
-using Shop_API.Models.BrandModels;
 using Shop_API.Models.OrderModels;
 using Shop_API.Models.PaymentModels;
 using Shop_API.Models.ProductModels;

@@ -1,14 +1,13 @@
 ﻿using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Shop_API.Constants;
+using Shop_API.Data;
 using Shop_API.DTOs.MediaDTOs;
 using Shop_API.DTOs.PageDTOs;
-using Shop_API.Data;
 using Shop_API.Exceptions;
 using Shop_API.Logics.Helpers.CommonHelpers;
 using Shop_API.Logics.Helpers.MediaHelpers;
 using Shop_API.Logics.Helpers.PageHelpers;
-using Shop_API.Logics.Helpers.ProductHelpers;
 using Shop_API.Logics.IServices.IMediaServices;
 using Shop_API.Logics.IServices.IPageServices;
 using Shop_API.Logics.IServices.IStoreServices;

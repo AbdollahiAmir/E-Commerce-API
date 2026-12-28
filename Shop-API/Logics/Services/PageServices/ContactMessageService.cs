@@ -1,10 +1,9 @@
 ﻿using Microsoft.EntityFrameworkCore;
+using Shop_API.Data;
 using Shop_API.DTOs.MediaDTOs;
 using Shop_API.DTOs.PageDTOs;
-using Shop_API.Data;
 using Shop_API.Exceptions;
 using Shop_API.Logics.Helpers.CommonHelpers;
-using Shop_API.Logics.Helpers.ProductHelpers;
 using Shop_API.Logics.IServices.IPageServices;
 using Shop_API.Models.PageModels;
 using System.Net.Mail;

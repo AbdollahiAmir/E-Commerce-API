@@ -1,15 +1,13 @@
 ﻿using Microsoft.AspNetCore.StaticFiles;
 using Microsoft.EntityFrameworkCore;
+using Shop_API.Data;
 using Shop_API.DTOs.FileDTOs;
 using Shop_API.DTOs.MediaDTOs;
-using Shop_API.Data;
 using Shop_API.Exceptions;
 using Shop_API.Logics.Helpers.CommonHelpers;
 using Shop_API.Logics.Helpers.FileHelpers;
-using Shop_API.Logics.Helpers.ProductHelpers;
 using Shop_API.Logics.IServices.IDownloadServices;
 using Shop_API.Logics.IServices.IFileServices;
-using Shop_API.Logics.IServices.IProductServices;
 using Shop_API.Models.FileModels;
 
 namespace Shop_API.Logics.Services.FileServices

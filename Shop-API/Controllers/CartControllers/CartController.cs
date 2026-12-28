@@ -2,7 +2,6 @@
 using Microsoft.AspNetCore.Mvc;
 using Shop_API.DTOs.CartDTOs;
 using Shop_API.Logics.Helpers.CommonHelpers;
-using Shop_API.Logics.Helpers.ProductHelpers;
 using Shop_API.Logics.IServices.ICartServices;
 
 namespace Shop_API.Controllers.CartControllers

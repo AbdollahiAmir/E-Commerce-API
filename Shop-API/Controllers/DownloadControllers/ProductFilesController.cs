@@ -3,7 +3,6 @@ using Shop_API.Authorization;
 using Shop_API.Constants;
 using Shop_API.DTOs.DownloadDTOs;
 using Shop_API.Logics.IServices.IDownloadServices;
-using Shop_API.Logics.IServices.IProductServices;
 
 namespace Shop_API.Controllers.DownloadControllers
 {

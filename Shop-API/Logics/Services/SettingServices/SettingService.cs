@@ -1,8 +1,8 @@
 ﻿using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Shop_API.Constants;
-using Shop_API.DTOs.SettingDTOs;
 using Shop_API.Data;
+using Shop_API.DTOs.SettingDTOs;
 using Shop_API.Exceptions;
 using Shop_API.Logics.IServices.ISettingServices;
 using Shop_API.Models.SettingModels;

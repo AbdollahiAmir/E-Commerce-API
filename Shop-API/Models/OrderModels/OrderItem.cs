@@ -1,5 +1,4 @@
-﻿using Shop_API.Models.ProductModels;
-using Shop_API.Models.VariantModels;
+﻿using Shop_API.Models.VariantModels;
 
 namespace Shop_API.Models.OrderModels
 {

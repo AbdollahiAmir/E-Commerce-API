@@ -1,5 +1,4 @@
-﻿using Shop_API.Models.OrderModels;
-using Shop_API.Models.PaymentModels;
+﻿using Shop_API.Models.PaymentModels;
 
 namespace Shop_API.DTOs.OrderDTOs
 {

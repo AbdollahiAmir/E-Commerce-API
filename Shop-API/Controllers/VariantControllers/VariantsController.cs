@@ -5,7 +5,6 @@ using Shop_API.DTOs.MediaDTOs;
 using Shop_API.DTOs.ProductDTOs;
 using Shop_API.DTOs.VariantDTOs;
 using Shop_API.Exceptions;
-using Shop_API.Logics.IServices.IProductServices;
 using Shop_API.Logics.IServices.IVariantServices;
 
 namespace Shop_API.Controllers.VariantControllers

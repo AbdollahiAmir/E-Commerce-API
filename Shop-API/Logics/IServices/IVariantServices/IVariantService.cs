@@ -1,6 +1,5 @@
 ﻿using Shop_API.DTOs.MediaDTOs;
 using Shop_API.DTOs.VariantDTOs;
-using Shop_API.Models.ProductModels;
 using Shop_API.Models.VariantModels;
 
 namespace Shop_API.Logics.IServices.IVariantServices

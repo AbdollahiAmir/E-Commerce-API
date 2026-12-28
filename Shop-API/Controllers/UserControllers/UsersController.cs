@@ -5,8 +5,6 @@ using Shop_API.DTOs.MediaDTOs;
 using Shop_API.DTOs.UserDTOs;
 using Shop_API.Exceptions;
 using Shop_API.Logics.Helpers.CommonHelpers;
-using Shop_API.Logics.Helpers.ProductHelpers;
-using Shop_API.Logics.IServices.IAuthServices;
 using Shop_API.Logics.IServices.IUserServices;
 
 namespace Shop_API.Controllers.UserControllers

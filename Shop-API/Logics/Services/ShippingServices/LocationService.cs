@@ -1,10 +1,9 @@
 ﻿using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
-using Shop_API.DTOs.ShippingDTOs;
 using Shop_API.Data;
+using Shop_API.DTOs.ShippingDTOs;
 using Shop_API.Exceptions;
 using Shop_API.Logics.Helpers.CommonHelpers;
-using Shop_API.Logics.Helpers.ProductHelpers;
 using Shop_API.Logics.IServices.IShippingServices;
 using Shop_API.Models.ShippingModels;
 

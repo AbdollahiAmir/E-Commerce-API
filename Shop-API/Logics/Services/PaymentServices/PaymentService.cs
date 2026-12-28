@@ -1,7 +1,7 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
-using Shop_API.DTOs.OrderDTOs;
 using Shop_API.Data;
+using Shop_API.DTOs.OrderDTOs;
 using Shop_API.Exceptions;
 using Shop_API.Logics.Helpers.OrderHelpers;
 using Shop_API.Logics.IServices.IOrderServices;

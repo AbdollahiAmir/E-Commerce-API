@@ -1,12 +1,11 @@
 ﻿using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Shop_API.Constants;
+using Shop_API.Data;
 using Shop_API.DTOs.DiscountDTOs;
 using Shop_API.DTOs.MediaDTOs;
-using Shop_API.Data;
 using Shop_API.Exceptions;
 using Shop_API.Logics.Helpers.CommonHelpers;
-using Shop_API.Logics.Helpers.ProductHelpers;
 using Shop_API.Logics.IServices.IDiscountServices;
 using Shop_API.Models.DiscountModels;
 using Shop_API.Models.OrderModels;

@@ -2,8 +2,6 @@
 using Microsoft.AspNetCore.Mvc;
 using Shop_API.DTOs.DashboardDTOs;
 using Shop_API.Logics.Helpers.CommonHelpers;
-using Shop_API.Logics.Helpers.ProductHelpers;
-using Shop_API.Logics.IServices.IAuthServices;
 using Shop_API.Logics.IServices.IDashboardServices;
 
 namespace Shop_API.Controllers.DashboardControllers

@@ -1,5 +1,4 @@
-﻿using Shop_API.Models.AttributeModels;
-using Shop_API.Models.BrandModels;
+﻿using Shop_API.Models.BrandModels;
 using Shop_API.Models.CategoryModels;
 using Shop_API.Models.DownloadModels;
 using Shop_API.Models.VariantModels;

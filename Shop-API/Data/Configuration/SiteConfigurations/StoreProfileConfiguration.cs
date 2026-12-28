@@ -1,7 +1,6 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Shop_API.Models.AuthModels;
-using Shop_API.Models.SettingModels;
 using Shop_API.Models.SiteModels;
 
 namespace Shop_API.Data.Configuration.SiteConfigurations

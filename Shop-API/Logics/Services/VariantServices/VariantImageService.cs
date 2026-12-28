@@ -1,15 +1,12 @@
 ﻿using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
-using Shop_API.DTOs.VariantDTOs;
 using Shop_API.Data;
+using Shop_API.DTOs.VariantDTOs;
 using Shop_API.Exceptions;
 using Shop_API.Logics.Helpers.CommonHelpers;
 using Shop_API.Logics.Helpers.MediaHelpers;
-using Shop_API.Logics.Helpers.ProductHelpers;
 using Shop_API.Logics.IServices.IMediaServices;
-using Shop_API.Logics.IServices.IProductServices;
 using Shop_API.Logics.IServices.IVariantServices;
-using Shop_API.Models.ProductModels;
 using Shop_API.Models.VariantModels;
 
 namespace Shop_API.Logics.Services.VariantServices

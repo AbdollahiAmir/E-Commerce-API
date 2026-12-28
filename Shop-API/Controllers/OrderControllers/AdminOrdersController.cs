@@ -4,7 +4,6 @@ using Shop_API.Constants;
 using Shop_API.DTOs.MediaDTOs;
 using Shop_API.DTOs.OrderDTOs;
 using Shop_API.Logics.Helpers.CommonHelpers;
-using Shop_API.Logics.Helpers.ProductHelpers;
 using Shop_API.Logics.IServices.IOrderServices;
 using Shop_API.Models.OrderModels;
 

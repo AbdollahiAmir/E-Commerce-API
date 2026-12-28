@@ -1,6 +1,5 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
-using Shop_API.Models.AttributeModels;
 using Shop_API.Models.BlogModels;
 using Shop_API.Models.ProductModels;
 

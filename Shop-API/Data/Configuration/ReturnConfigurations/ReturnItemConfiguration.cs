@@ -1,6 +1,5 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
-using Shop_API.Models.OrderModels;
 using Shop_API.Models.ReturnModels;
 
 namespace Shop_API.Data.Configuration.ReturnConfigurations

@@ -1,5 +1,4 @@
-﻿using Shop_API.Models.OrderModels;
-using Shop_API.Models.ReturnModels;
+﻿using Shop_API.Models.ReturnModels;
 
 namespace Shop_API.DTOs.ReturnDTOs
 {

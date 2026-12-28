@@ -1,13 +1,11 @@
 ﻿using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
-using Shop_API.DTOs.DownloadDTOs;
 using Shop_API.Data;
+using Shop_API.DTOs.DownloadDTOs;
 using Shop_API.Exceptions;
-using Shop_API.Logics.Helpers.CommonHelpers;
 using Shop_API.Logics.Helpers.FileHelpers;
 using Shop_API.Logics.Helpers.ProductHelpers;
 using Shop_API.Logics.IServices.IDownloadServices;
-using Shop_API.Logics.IServices.IProductServices;
 using Shop_API.Models.DownloadModels;
 using Shop_API.Models.FileModels;
 using Shop_API.Models.OrderModels;

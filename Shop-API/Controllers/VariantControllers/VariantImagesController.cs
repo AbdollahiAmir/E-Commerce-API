@@ -2,7 +2,6 @@
 using Shop_API.Authorization;
 using Shop_API.Constants;
 using Shop_API.DTOs.VariantDTOs;
-using Shop_API.Logics.IServices.IProductServices;
 using Shop_API.Logics.IServices.IVariantServices;
 
 namespace Shop_API.Controllers.VariantControllers

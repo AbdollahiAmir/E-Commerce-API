@@ -1,5 +1,4 @@
 ﻿using Shop_API.Models.DownloadModels;
-using Shop_API.Models.ProductModels;
 
 namespace Shop_API.Models.FileModels
 {

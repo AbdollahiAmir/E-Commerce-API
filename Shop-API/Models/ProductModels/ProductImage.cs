@@ -1,5 +1,4 @@
-﻿using Shop_API.Models.AttributeModels;
-using Shop_API.Models.MediaModels;
+﻿using Shop_API.Models.MediaModels;
 
 namespace Shop_API.Models.ProductModels
 {

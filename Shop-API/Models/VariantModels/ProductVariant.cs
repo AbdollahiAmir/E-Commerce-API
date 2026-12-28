@@ -1,5 +1,4 @@
-﻿using Shop_API.Models.AttributeModels;
-using Shop_API.Models.ProductModels;
+﻿using Shop_API.Models.ProductModels;
 
 namespace Shop_API.Models.VariantModels
 {

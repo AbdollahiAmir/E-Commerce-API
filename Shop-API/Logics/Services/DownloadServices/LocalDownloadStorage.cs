@@ -1,6 +1,5 @@
 ﻿using Microsoft.Extensions.Options;
 using Shop_API.Logics.IServices.IDownloadServices;
-using Shop_API.Logics.IServices.IProductServices;
 using Shop_API.Options;
 
 namespace Shop_API.Logics.Services.DownloadServices

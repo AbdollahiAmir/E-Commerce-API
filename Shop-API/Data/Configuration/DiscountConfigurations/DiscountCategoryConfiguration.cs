@@ -2,7 +2,6 @@
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Shop_API.Models.CategoryModels;
 using Shop_API.Models.DiscountModels;
-using Shop_API.Models.ProductModels;
 
 namespace Shop_API.Data.Configuration.DiscountConfigurations
 {

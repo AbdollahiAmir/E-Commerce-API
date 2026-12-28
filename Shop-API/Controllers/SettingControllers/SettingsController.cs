@@ -3,7 +3,6 @@ using Shop_API.Authorization;
 using Shop_API.Constants;
 using Shop_API.DTOs.SettingDTOs;
 using Shop_API.Logics.Helpers.CommonHelpers;
-using Shop_API.Logics.Helpers.ProductHelpers;
 using Shop_API.Logics.IServices.ISettingServices;
 
 namespace Shop_API.Controllers.SettingControllers

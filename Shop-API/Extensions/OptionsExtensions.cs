@@ -11,7 +11,7 @@ public static class OptionsExtensions
 
         services.PostConfigure<ImageStorageOptions>(options =>
         {
-            if (!string.IsNullOrWhiteSpace(options.RootPath) &&!Path.IsPathFullyQualified(options.RootPath))
+            if (!string.IsNullOrWhiteSpace(options.RootPath) && !Path.IsPathFullyQualified(options.RootPath))
             {
                 options.RootPath = Path.GetFullPath(Path.Combine(environment.ContentRootPath, options.RootPath));
             }
