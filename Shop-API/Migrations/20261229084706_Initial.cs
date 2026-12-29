@@ -1,11 +1,12 @@
-﻿using Microsoft.EntityFrameworkCore.Migrations;
+﻿using System;
+using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
 
 namespace Shop_API.Migrations
 {
     /// <inheritdoc />
-    public partial class Initialize : Migration
+    public partial class Initial : Migration
     {
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
@@ -177,13 +178,14 @@ namespace Shop_API.Migrations
                         .Annotation("SqlServer:Identity", "1, 1"),
                     Slug = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: false),
                     Title = table.Column<string>(type: "nvarchar(150)", maxLength: 150, nullable: false),
-                    IsSystem = table.Column<bool>(type: "bit", nullable: false, defaultValue: false),
-                    Status = table.Column<int>(type: "int", nullable: false),
-                    PublishedAt = table.Column<DateTime>(type: "datetime2", nullable: true),
-                    SeoTitle = table.Column<string>(type: "nvarchar(200)", maxLength: 200, nullable: true),
-                    SeoDescription = table.Column<string>(type: "nvarchar(320)", maxLength: 320, nullable: true),
+                    Type = table.Column<string>(type: "nvarchar(10)", maxLength: 10, nullable: false, defaultValue: "CUSTOM"),
+                    SystemKey = table.Column<string>(type: "nvarchar(80)", maxLength: 80, nullable: true),
+                    Content = table.Column<string>(type: "nvarchar(max)", nullable: true),
+                    IsActive = table.Column<bool>(type: "bit", nullable: false, defaultValue: true),
+                    MetaTitle = table.Column<string>(type: "nvarchar(200)", maxLength: 200, nullable: true),
+                    MetaDescription = table.Column<string>(type: "nvarchar(320)", maxLength: 320, nullable: true),
+                    MetaKeywords = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: true),
                     OgImageMediaId = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
-                    ContentJson = table.Column<string>(type: "nvarchar(max)", nullable: false),
                     ShowInHeader = table.Column<bool>(type: "bit", nullable: false),
                     ShowInFooter = table.Column<bool>(type: "bit", nullable: false),
                     MenuOrder = table.Column<int>(type: "int", nullable: false),
@@ -196,6 +198,7 @@ namespace Shop_API.Migrations
                 constraints: table =>
                 {
                     table.PrimaryKey("PK_Pages", x => x.Id);
+                    table.CheckConstraint("CK_Pages_Type_Content", "([Type] IN ('SYSTEM', 'CUSTOM')) AND (([Type] = 'SYSTEM' AND [SystemKey] IS NOT NULL AND [Content] IS NULL) OR ([Type] = 'CUSTOM' AND [SystemKey] IS NULL AND [Content] IS NOT NULL))");
                 });
 
             migrationBuilder.CreateTable(
@@ -365,57 +368,6 @@ namespace Shop_API.Migrations
                         principalTable: "Media",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Restrict);
-                });
-
-            migrationBuilder.CreateTable(
-                name: "StaticPageSlots",
-                columns: table => new
-                {
-                    Id = table.Column<int>(type: "int", nullable: false)
-                        .Annotation("SqlServer:Identity", "1, 1"),
-                    PageKey = table.Column<string>(type: "nvarchar(50)", maxLength: 50, nullable: false),
-                    SlotKey = table.Column<string>(type: "nvarchar(80)", maxLength: 80, nullable: false),
-                    Type = table.Column<string>(type: "nvarchar(20)", maxLength: 20, nullable: false),
-                    Text = table.Column<string>(type: "nvarchar(2000)", maxLength: 2000, nullable: true),
-                    Url = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: true),
-                    MediaId = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
-                    Alt = table.Column<string>(type: "nvarchar(200)", maxLength: 200, nullable: true),
-                    UpdatedAt = table.Column<DateTime>(type: "datetime2", nullable: false),
-                    UpdatedByUserId = table.Column<int>(type: "int", nullable: true)
-                },
-                constraints: table =>
-                {
-                    table.PrimaryKey("PK_StaticPageSlots", x => x.Id);
-                    table.ForeignKey(
-                        name: "FK_StaticPageSlots_Media_MediaId",
-                        column: x => x.MediaId,
-                        principalTable: "Media",
-                        principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
-                });
-
-            migrationBuilder.CreateTable(
-                name: "PageImages",
-                columns: table => new
-                {
-                    PageId = table.Column<int>(type: "int", nullable: false),
-                    MediaId = table.Column<Guid>(type: "uniqueidentifier", nullable: false)
-                },
-                constraints: table =>
-                {
-                    table.PrimaryKey("PK_PageImages", x => new { x.PageId, x.MediaId });
-                    table.ForeignKey(
-                        name: "FK_PageImages_Media_MediaId",
-                        column: x => x.MediaId,
-                        principalTable: "Media",
-                        principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
-                    table.ForeignKey(
-                        name: "FK_PageImages_Pages_PageId",
-                        column: x => x.PageId,
-                        principalTable: "Pages",
-                        principalColumn: "Id",
-                        onDelete: ReferentialAction.Cascade);
                 });
 
             migrationBuilder.CreateTable(
@@ -1826,20 +1778,22 @@ namespace Shop_API.Migrations
                 column: "OrderId");
 
             migrationBuilder.CreateIndex(
-                name: "IX_PageImages_MediaId",
-                table: "PageImages",
-                column: "MediaId");
-
-            migrationBuilder.CreateIndex(
                 name: "IX_Pages_Slug",
                 table: "Pages",
                 column: "Slug",
                 unique: true);
 
             migrationBuilder.CreateIndex(
-                name: "IX_Pages_Status_MenuOrder",
+                name: "IX_Pages_SystemKey",
                 table: "Pages",
-                columns: new[] { "Status", "MenuOrder" });
+                column: "SystemKey",
+                unique: true,
+                filter: "[SystemKey] IS NOT NULL");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_Pages_Type_IsActive",
+                table: "Pages",
+                columns: new[] { "Type", "IsActive" });
 
             migrationBuilder.CreateIndex(
                 name: "IX_PageViewStats_Date_Type_TargetId",
@@ -2051,17 +2005,6 @@ namespace Shop_API.Migrations
                 column: "UpdatedByUserId");
 
             migrationBuilder.CreateIndex(
-                name: "IX_StaticPageSlots_MediaId",
-                table: "StaticPageSlots",
-                column: "MediaId");
-
-            migrationBuilder.CreateIndex(
-                name: "IX_StaticPageSlots_PageKey_SlotKey",
-                table: "StaticPageSlots",
-                columns: new[] { "PageKey", "SlotKey" },
-                unique: true);
-
-            migrationBuilder.CreateIndex(
                 name: "IX_StoreProfile_UpdatedByUserId",
                 table: "StoreProfile",
                 column: "UpdatedByUserId");
@@ -2163,7 +2106,7 @@ namespace Shop_API.Migrations
                 name: "OrderStatusHistories");
 
             migrationBuilder.DropTable(
-                name: "PageImages");
+                name: "Pages");
 
             migrationBuilder.DropTable(
                 name: "PageViewStats");
@@ -2191,9 +2134,6 @@ namespace Shop_API.Migrations
 
             migrationBuilder.DropTable(
                 name: "SiteAppearance");
-
-            migrationBuilder.DropTable(
-                name: "StaticPageSlots");
 
             migrationBuilder.DropTable(
                 name: "StoreProfile");
@@ -2224,9 +2164,6 @@ namespace Shop_API.Migrations
 
             migrationBuilder.DropTable(
                 name: "ProductFiles");
-
-            migrationBuilder.DropTable(
-                name: "Pages");
 
             migrationBuilder.DropTable(
                 name: "Categories");
