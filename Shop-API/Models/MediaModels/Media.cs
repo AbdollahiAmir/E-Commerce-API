@@ -49,7 +49,6 @@ namespace Shop_API.Models.MediaModels
 
         public ICollection<Shop_API.Models.PageModels.PageImage> PageImages { get; set; } = new List<Shop_API.Models.PageModels.PageImage>();
 
-        public ICollection<Shop_API.Models.PageModels.StaticPageSlot> StaticPageSlots { get; set; } = new List<Shop_API.Models.PageModels.StaticPageSlot>();
 
         public ICollection<SiteAppearance> SiteLogos { get; set; } = new List<SiteAppearance>();
 
