@@ -8,7 +8,9 @@ namespace Shop_API.Data.Configuration.PageConfigurations
     {
         public void Configure(EntityTypeBuilder<Page> builder)
         {
-            builder.ToTable("Pages");
+            builder.ToTable("Pages", table => table.HasCheckConstraint(
+                "CK_Pages_Type_Content",
+                "([Type] IN ('SYSTEM', 'CUSTOM')) AND (([Type] = 'SYSTEM' AND [SystemKey] IS NOT NULL AND [Content] IS NULL) OR ([Type] = 'CUSTOM' AND [SystemKey] IS NULL AND [Content] IS NOT NULL))"));
             builder.Property(p => p.Slug).IsRequired().HasMaxLength(100);
             builder.Property(p => p.Title).IsRequired().HasMaxLength(150);
             builder.Property(p => p.Type).IsRequired().HasMaxLength(10).HasDefaultValue("CUSTOM");
