@@ -44,9 +44,6 @@ namespace Shop_API.Data.Seeding
                     page.IsSystem = true;
                     page.Content = null;
                     page.ContentJson = null;
-                    page.Status = PageStatus.Published;
-                    page.IsActive = true;
-                    page.PublishedAt ??= DateTime.UtcNow;
                 }
             }
 
