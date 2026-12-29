@@ -45,7 +45,7 @@ namespace Shop_API.Controllers.PageControllers
 
         [HttpPatch("{id:int}/active")]
         [HasPermission(Permissions.Pages.Manage)]
-        public async Task<ActionResult<AdminPageDto>> SetActive(int id, [FromBody] PageStatusRequestDto request, CancellationToken cancellationToken) =>
+        public async Task<ActionResult<AdminPageDto>> SetActive(int id, [FromBody] SetPageActiveDto request, CancellationToken cancellationToken) =>
             Ok(await _service.SetActiveAsync(User.GetUserId(), id, request.IsActive, cancellationToken));
 
         [HttpDelete("{id:int}")]
