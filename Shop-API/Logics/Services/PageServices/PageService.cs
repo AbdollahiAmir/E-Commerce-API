@@ -14,6 +14,7 @@ namespace Shop_API.Logics.Services.PageServices
     {
         private readonly AppDbContext _context;
         private static readonly Regex SlugPattern = new("^[a-z0-9]+(?:-[a-z0-9]+)*$", RegexOptions.Compiled | RegexOptions.CultureInvariant);
+        private static readonly HashSet<string> ReservedSlugs = ["products", "blog", "account", "cart", "checkout", "login", "register", "admin", "payment"];
 
         public PageService(AppDbContext context) => _context = context;
 
@@ -23,6 +24,13 @@ namespace Shop_API.Logics.Services.PageServices
             if (value.Length is < 2 or > 100 || !SlugPattern.IsMatch(value))
                 throw new ArgumentException("نشانی صفحه معتبر نیست. فقط حروف انگلیسی کوچک، عدد و خط تیره مجاز است.");
             return value;
+        }
+
+        private async Task ValidateOgImageAsync(Guid? mediaId, CancellationToken cancellationToken)
+        {
+            if (!mediaId.HasValue) return;
+            var valid = await _context.Media.AnyAsync(m => m.Id == mediaId.Value && !m.IsDeleting && !m.IsUploading && m.ContentType.StartsWith("image/"), cancellationToken);
+            if (!valid) throw new ArgumentException("تصویر سئو معتبر نیست یا در دسترس قرار ندارد.");
         }
 
         private static string? Clean(string? value, int max)
@@ -98,6 +106,8 @@ namespace Shop_API.Logics.Services.PageServices
         {
             var title = Clean(dto.Title, 150) ?? throw new ArgumentException("عنوان صفحه الزامی است.");
             var slug = ValidateSlug(dto.Slug);
+            if (ReservedSlugs.Contains(slug)) throw new ArgumentException("این نشانی برای مسیرهای اصلی فروشگاه رزرو شده است.");
+            await ValidateOgImageAsync(dto.OgImageMediaId, cancellationToken);
             if (await _context.Pages.AnyAsync(p => p.Slug == slug, cancellationToken))
                 throw new ConflictException("این نشانی قبلاً استفاده شده است.");
             var content = HtmlContentSanitizer.Clean(dto.Content);
@@ -121,6 +131,8 @@ namespace Shop_API.Logics.Services.PageServices
                 ?? throw new NotFoundException("صفحه موردنظر یافت نشد.");
             var title = Clean(dto.Title, 150) ?? throw new ArgumentException("عنوان صفحه الزامی است.");
             var slug = ValidateSlug(dto.Slug);
+            if (page.Type == "CUSTOM" && ReservedSlugs.Contains(slug)) throw new ArgumentException("این نشانی برای مسیرهای اصلی فروشگاه رزرو شده است.");
+            await ValidateOgImageAsync(dto.OgImageMediaId, cancellationToken);
             if (await _context.Pages.AnyAsync(p => p.Slug == slug && p.Id != id, cancellationToken))
                 throw new ConflictException("این نشانی قبلاً استفاده شده است.");
             page.Title = title;
