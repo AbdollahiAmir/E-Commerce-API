@@ -33,6 +33,14 @@ namespace Shop_API.Logics.Services.PageServices
             if (!valid) throw new ArgumentException("تصویر سئو معتبر نیست یا در دسترس قرار ندارد.");
         }
 
+        private async Task ValidateContentMediaAsync(string content, CancellationToken cancellationToken)
+        {
+            var ids = HtmlContentSanitizer.ExtractMediaIds(content);
+            if (ids.Count == 0) return;
+            var count = await _context.Media.CountAsync(m => ids.Contains(m.Id) && !m.IsDeleting && !m.IsUploading && m.ContentType.StartsWith("image/"), cancellationToken);
+            if (count != ids.Count) throw new ArgumentException("یک یا چند تصویر موجود در محتوای صفحه معتبر نیست.");
+        }
+
         private static string? Clean(string? value, int max)
         {
             var result = value?.Trim();
@@ -112,6 +120,7 @@ namespace Shop_API.Logics.Services.PageServices
                 throw new ConflictException("این نشانی قبلاً استفاده شده است.");
             var content = HtmlContentSanitizer.Clean(dto.Content);
             if (string.IsNullOrWhiteSpace(content)) throw new ArgumentException("محتوای صفحه الزامی است.");
+            await ValidateContentMediaAsync(content, cancellationToken);
             var page = new Page
             {
                 Title = title, Slug = slug, Type = "CUSTOM", SystemKey = null, Content = content,
@@ -146,6 +155,7 @@ namespace Shop_API.Logics.Services.PageServices
             {
                 var content = HtmlContentSanitizer.Clean(dto.Content);
                 if (string.IsNullOrWhiteSpace(content)) throw new ArgumentException("محتوای صفحه الزامی است.");
+                await ValidateContentMediaAsync(content, cancellationToken);
                 page.Content = content;
             }
             else
