@@ -20,6 +20,10 @@ namespace Shop_API.DTOs.PageDTOs
         [StringLength(100000)]
         public string? Content { get; set; }
         public bool IsActive { get; set; } = true;
+        public bool ShowInHeader { get; set; }
+        public bool ShowInFooter { get; set; }
+        [Range(0, 1000)]
+        public int MenuOrder { get; set; }
     }
 
     public class EditPageDto : SavePageDto
@@ -39,6 +43,9 @@ namespace Shop_API.DTOs.PageDTOs
         public string Type { get; set; } = null!;
         public string? SystemKey { get; set; }
         public bool IsActive { get; set; }
+        public bool ShowInHeader { get; set; }
+        public bool ShowInFooter { get; set; }
+        public int MenuOrder { get; set; }
         public DateTime CreatedAt { get; set; }
         public DateTime? UpdatedAt { get; set; }
     }
