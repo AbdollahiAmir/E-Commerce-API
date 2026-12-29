@@ -201,6 +201,23 @@ namespace Shop_API.Logics.Services.PageServices
             };
         }
 
+
+        public async Task<PublicPageDto> GetSystemPublicAsync(string systemKey, CancellationToken cancellationToken = default)
+        {
+            var key = systemKey.Trim().ToLowerInvariant();
+            var page = await _context.Pages.AsNoTracking()
+                .FirstOrDefaultAsync(p => p.SystemKey == key && p.Type == "SYSTEM" && p.IsActive, cancellationToken)
+                ?? throw new NotFoundException("صفحه سیستمی موردنظر یافت نشد یا غیرفعال است.");
+            return new PublicPageDto
+            {
+                Slug = page.Slug, Title = page.Title, Type = page.Type, SystemKey = page.SystemKey,
+                Content = null, MetaTitle = page.MetaTitle, MetaDescription = page.MetaDescription,
+                MetaKeywords = page.MetaKeywords,
+                OgImageUrl = page.OgImageMediaId.HasValue ? $"/api/media/{page.OgImageMediaId.Value}/file" : null,
+                UpdatedAt = page.UpdatedAt ?? page.CreatedAt
+            };
+        }
+
         public Task<List<PageSlugDto>> GetPublishedSlugsAsync(CancellationToken cancellationToken = default) =>
             _context.Pages.AsNoTracking().Where(p => p.IsActive)
                 .OrderBy(p => p.Slug).Select(p => new PageSlugDto { Slug = p.Slug, UpdatedAt = p.UpdatedAt ?? p.CreatedAt })
