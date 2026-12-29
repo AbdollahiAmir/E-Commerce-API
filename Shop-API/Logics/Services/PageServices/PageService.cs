@@ -57,6 +57,9 @@ namespace Shop_API.Logics.Services.PageServices
             Type = page.Type,
             SystemKey = page.SystemKey,
             IsActive = page.IsActive,
+            ShowInHeader = page.ShowInHeader,
+            ShowInFooter = page.ShowInFooter,
+            MenuOrder = page.MenuOrder,
             CreatedAt = page.CreatedAt,
             UpdatedAt = page.UpdatedAt
         };
@@ -124,7 +127,7 @@ namespace Shop_API.Logics.Services.PageServices
             var page = new Page
             {
                 Title = title, Slug = slug, Type = "CUSTOM", SystemKey = null, Content = content,
-                IsActive = dto.IsActive,
+                IsActive = dto.IsActive, ShowInHeader = dto.ShowInHeader, ShowInFooter = dto.ShowInFooter, MenuOrder = dto.MenuOrder,
                 MetaTitle = Clean(dto.MetaTitle, 200), MetaDescription = Clean(dto.MetaDescription, 320),
                 MetaKeywords = Clean(dto.MetaKeywords, 500), OgImageMediaId = dto.OgImageMediaId,
                 CreatedAt = DateTime.UtcNow, CreatedByUserId = actorId, UpdatedByUserId = actorId,
@@ -151,6 +154,9 @@ namespace Shop_API.Logics.Services.PageServices
             page.MetaKeywords = Clean(dto.MetaKeywords, 500);
             page.OgImageMediaId = dto.OgImageMediaId;
             page.IsActive = dto.IsActive;
+            page.ShowInHeader = dto.ShowInHeader;
+            page.ShowInFooter = dto.ShowInFooter;
+            page.MenuOrder = dto.MenuOrder;
             if (page.Type == "CUSTOM")
             {
                 var content = HtmlContentSanitizer.Clean(dto.Content);
