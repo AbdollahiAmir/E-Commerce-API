@@ -17,5 +17,7 @@
         public int ChildCount { get; set; }
 
         public int DirectProductCount { get; set; }
+
+        public int TotalProductCount { get; set; }
     }
 }

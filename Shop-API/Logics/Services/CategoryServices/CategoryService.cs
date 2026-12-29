@@ -246,6 +246,15 @@ namespace Shop_API.Logics.Services.CategoryServices
                 })
                 .ToListAsync(cancellationToken);
 
+            var tree = await LoadTreeAsync(cancellationToken);
+            foreach (var item in items)
+            {
+                var ids = tree.GetDescendantIds(item.Id);
+                ids.Add(item.Id);
+
+                item.TotalProductCount = await _context.Products.CountAsync(p => p.Categories.Any(c => ids.Contains(c.Id)), cancellationToken);
+            }
+
             return new PagedResult<CategoryListDto>
             {
                 Items = items,
