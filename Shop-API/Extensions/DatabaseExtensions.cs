@@ -21,6 +21,6 @@ public static class DatabaseExtensions
 
         await IdentitySeeder.SeedAsync(scope.ServiceProvider);
 
-        await PageCleanup.RunAsync(scope.ServiceProvider);
+        await PageSeeder.RunAsync(scope.ServiceProvider);
     }
 }
