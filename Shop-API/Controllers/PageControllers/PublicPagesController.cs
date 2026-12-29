@@ -1,8 +1,7 @@
-﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Shop_API.Constants;
-using Shop_API.DTOs.PageDTOs;
 using Shop_API.Logics.IServices.IPageServices;
 
 namespace Shop_API.Controllers.PageControllers
@@ -14,23 +13,14 @@ namespace Shop_API.Controllers.PageControllers
     public class PublicPagesController : ControllerBase
     {
         private readonly IPageService _service;
-
         public PublicPagesController(IPageService service) => _service = service;
 
         [HttpGet("{slug}")]
-        public async Task<ActionResult<PublicPageDto>> GetBySlug(string slug, CancellationToken cancellationToken)
+        public async Task<IActionResult> GetBySlug(string slug, CancellationToken cancellationToken)
         {
-            var result = await _service.GetPublicAsync(slug, Request.Headers.IfNoneMatch.ToString(), cancellationToken);
-
-            Response.Headers.ETag = result.ETag;
+            var page = await _service.GetPublicAsync(slug, cancellationToken);
             Response.Headers.CacheControl = "public,max-age=60";
-
-            if (result.NotModified)
-            {
-                return StatusCode(StatusCodes.Status304NotModified);
-            }
-
-            return Ok(result.Page);
+            return Ok(page);
         }
     }
 }
