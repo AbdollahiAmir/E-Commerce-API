@@ -105,12 +105,10 @@ namespace Shop_API.Logics.Services.PageServices
             var page = new Page
             {
                 Title = title, Slug = slug, Type = "CUSTOM", SystemKey = null, Content = content,
-                IsActive = dto.IsActive, IsSystem = false,
+                IsActive = dto.IsActive,
                 MetaTitle = Clean(dto.MetaTitle, 200), MetaDescription = Clean(dto.MetaDescription, 320),
                 MetaKeywords = Clean(dto.MetaKeywords, 500), OgImageMediaId = dto.OgImageMediaId,
                 CreatedAt = DateTime.UtcNow, CreatedByUserId = actorId, UpdatedByUserId = actorId,
-                Status = dto.IsActive ? PageStatus.Published : PageStatus.Draft,
-                PublishedAt = dto.IsActive ? DateTime.UtcNow : null
             };
             _context.Pages.Add(page);
             await _context.SaveChangesAsync(cancellationToken);
@@ -142,8 +140,6 @@ namespace Shop_API.Logics.Services.PageServices
             {
                 page.Content = null;
             }
-            page.Status = page.IsActive ? PageStatus.Published : PageStatus.Draft;
-            page.PublishedAt = page.IsActive ? page.PublishedAt ?? DateTime.UtcNow : null;
             page.UpdatedAt = DateTime.UtcNow;
             page.UpdatedByUserId = actorId;
             await _context.SaveChangesAsync(cancellationToken);
@@ -155,8 +151,6 @@ namespace Shop_API.Logics.Services.PageServices
             var page = await _context.Pages.FirstOrDefaultAsync(p => p.Id == id, cancellationToken)
                 ?? throw new NotFoundException("صفحه موردنظر یافت نشد.");
             page.IsActive = isActive;
-            page.Status = isActive ? PageStatus.Published : PageStatus.Draft;
-            page.PublishedAt = isActive ? page.PublishedAt ?? DateTime.UtcNow : null;
             page.UpdatedAt = DateTime.UtcNow;
             page.UpdatedByUserId = actorId;
             await _context.SaveChangesAsync(cancellationToken);
