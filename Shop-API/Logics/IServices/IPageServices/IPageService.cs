@@ -12,6 +12,7 @@ namespace Shop_API.Logics.IServices.IPageServices
         Task<AdminPageDto> EditAsync(int actorId, int id, EditPageDto dto, CancellationToken cancellationToken = default);
         Task<AdminPageDto> SetActiveAsync(int actorId, int id, bool isActive, CancellationToken cancellationToken = default);
         Task<PublicPageDto> GetPublicAsync(string slug, CancellationToken cancellationToken = default);
+        Task<PublicPageDto> GetSystemPublicAsync(string systemKey, CancellationToken cancellationToken = default);
         Task<List<PageSlugDto>> GetPublishedSlugsAsync(CancellationToken cancellationToken = default);
         Task<List<PageMenuItemDto>> GetMenuAsync(CancellationToken cancellationToken = default);
         PageConfigDto GetConfig();
