@@ -14,7 +14,7 @@ namespace Shop_API.Logics.Services.PageServices
     {
         private readonly AppDbContext _context;
         private static readonly Regex SlugPattern = new("^[a-z0-9]+(?:-[a-z0-9]+)*$", RegexOptions.Compiled | RegexOptions.CultureInvariant);
-        private static readonly HashSet<string> ReservedSlugs = ["home", "products", "blog", "account", "cart", "checkout", "login", "register", "admin", "payment"];
+        private static readonly HashSet<string> ReservedSlugs = ["home", "products", "blog", "brands", "categories", "account", "cart", "checkout", "login", "register", "access-denied", "admin", "payment"];
 
         public PageService(AppDbContext context) => _context = context;
 
@@ -252,6 +252,6 @@ namespace Shop_API.Logics.Services.PageServices
                     ShowInFooter = p.ShowInFooter, MenuOrder = p.MenuOrder
                 }).ToListAsync(cancellationToken);
 
-        public PageConfigDto GetConfig() => new() { ReservedSlugs = ["products", "blog", "account", "cart", "checkout", "login", "register"] };
+        public PageConfigDto GetConfig() => new() { ReservedSlugs = ["home", "products", "blog", "brands", "categories", "account", "cart", "checkout", "login", "register", "access-denied", "admin", "payment"] };
     }
 }
