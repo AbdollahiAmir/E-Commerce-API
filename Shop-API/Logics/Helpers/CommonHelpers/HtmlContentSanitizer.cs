@@ -11,14 +11,31 @@ namespace Shop_API.Logics.Helpers.CommonHelpers
 
         private static readonly string[] Directions = ["rtl", "ltr", "auto"];
 
+        private static readonly string[] AllowedCssProperties =
+        [
+            "color", "background", "background-color", "border", "border-color", "border-style", "border-width",
+            "border-radius", "border-top", "border-right", "border-bottom", "border-left",
+            "box-shadow", "box-sizing", "display", "position", "top", "right", "bottom", "left",
+            "width", "min-width", "max-width", "height", "min-height", "max-height",
+            "margin", "margin-top", "margin-right", "margin-bottom", "margin-left",
+            "padding", "padding-top", "padding-right", "padding-bottom", "padding-left",
+            "font-family", "font-size", "font-style", "font-weight", "line-height",
+            "text-align", "text-decoration", "text-transform", "letter-spacing", "white-space",
+            "vertical-align", "overflow", "overflow-x", "overflow-y",
+            "flex", "flex-basis", "flex-direction", "flex-grow", "flex-shrink", "flex-wrap",
+            "align-items", "align-content", "align-self", "justify-content", "gap", "row-gap", "column-gap",
+            "grid-template-columns", "grid-template-rows", "grid-column", "grid-row",
+            "object-fit", "object-position", "opacity"
+        ];
+
         private static readonly string[] Tags =
         [
             "p", "br", "hr", "h1", "h2", "h3", "h4", "h5", "h6", "strong", "b", "em", "i", "u", "s", "sub", "sup",
             "blockquote", "ul", "ol", "li", "a", "img", "figure", "figcaption", "table", "thead", "tbody", "tfoot",
-            "tr", "th", "td", "pre", "code", "span", "div", "mark"
+            "tr", "th", "td", "pre", "code", "span", "div", "section", "article", "main", "header", "footer", "mark"
         ];
 
-        private static readonly string[] Attributes = ["href", "src", "alt", "title", "colspan", "rowspan", "dir", "lang", "data-blog-product", "class", "target", "rel", "width", "height"];
+        private static readonly string[] Attributes = ["href", "src", "alt", "title", "colspan", "rowspan", "dir", "lang", "data-blog-product", "class", "target", "rel", "width", "height", "style"];
 
         private static readonly string[] AllowedRel = ["nofollow", "noopener", "noreferrer", "ugc", "sponsored"];
 
@@ -63,6 +80,11 @@ namespace Shop_API.Logics.Helpers.CommonHelpers
             foreach (var cssClass in AllowedClasses)
             {
                 sanitizer.AllowedClasses.Add(cssClass);
+            }
+
+            foreach (var cssProperty in AllowedCssProperties)
+            {
+                sanitizer.AllowedCssProperties.Add(cssProperty);
             }
 
             sanitizer.PostProcessNode += (_, e) =>
