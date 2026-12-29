@@ -72,6 +72,9 @@ namespace Shop_API.Logics.Services.PageServices
             Type = page.Type,
             SystemKey = page.SystemKey,
             IsActive = page.IsActive,
+            ShowInHeader = page.ShowInHeader,
+            ShowInFooter = page.ShowInFooter,
+            MenuOrder = page.MenuOrder,
             CreatedAt = page.CreatedAt,
             UpdatedAt = page.UpdatedAt,
             Content = page.Type == "CUSTOM" ? page.Content : null,
@@ -105,7 +108,8 @@ namespace Shop_API.Logics.Services.PageServices
                 .Select(p => new AdminPageListDto
                 {
                     Id = p.Id, Slug = p.Slug, Title = p.Title, Type = p.Type,
-                    SystemKey = p.SystemKey, IsActive = p.IsActive, CreatedAt = p.CreatedAt, UpdatedAt = p.UpdatedAt
+                    SystemKey = p.SystemKey, IsActive = p.IsActive, ShowInHeader = p.ShowInHeader,
+                    ShowInFooter = p.ShowInFooter, MenuOrder = p.MenuOrder, CreatedAt = p.CreatedAt, UpdatedAt = p.UpdatedAt
                 }).ToListAsync(cancellationToken);
             return new PagedResult<AdminPageListDto>
             {
