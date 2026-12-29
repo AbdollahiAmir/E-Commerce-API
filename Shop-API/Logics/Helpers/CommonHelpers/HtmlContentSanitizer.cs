@@ -7,6 +7,10 @@ namespace Shop_API.Logics.Helpers.CommonHelpers
 {
     public static class HtmlContentSanitizer
     {
+        private static readonly string[] AllowedClasses = ["text-start", "text-center", "text-end", "text-justify", "font-vazir", "font-sans", "font-serif", "font-mono", "text-sm", "text-lg", "blog-figure", "blog-table", "blog-quote", "figure-start", "figure-center", "figure-end", "figure-small", "figure-medium", "figure-large", "figure-full", "color-primary", "color-secondary", "color-accent", "color-muted", "color-danger", "color-success", "color-dark", "highlight-yellow", "highlight-green", "highlight-blue", "highlight-pink", "highlight-orange"];
+
+        private static readonly string[] Directions = ["rtl", "ltr", "auto"];
+
         private static readonly string[] Tags =
         [
             "p", "br", "hr", "h1", "h2", "h3", "h4", "h5", "h6", "strong", "b", "em", "i", "u", "s", "sub", "sup",
@@ -56,7 +60,7 @@ namespace Shop_API.Logics.Helpers.CommonHelpers
                 sanitizer.AllowedSchemes.Add(scheme);
             }
 
-            foreach (var cssClass in EditorOptions.AllowedClasses)
+            foreach (var cssClass in AllowedClasses)
             {
                 sanitizer.AllowedClasses.Add(cssClass);
             }
@@ -70,7 +74,7 @@ namespace Shop_API.Logics.Helpers.CommonHelpers
 
                 var dir = element.GetAttribute("dir");
 
-                if (dir != null && !EditorOptions.Directions.Contains(dir.Trim().ToLowerInvariant()))
+                if (dir != null && !Directions.Contains(dir.Trim().ToLowerInvariant()))
                 {
                     element.RemoveAttribute("dir");
                 }
