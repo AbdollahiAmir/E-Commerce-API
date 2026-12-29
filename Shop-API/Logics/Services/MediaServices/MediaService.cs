@@ -53,11 +53,11 @@ namespace Shop_API.Logics.Services.MediaServices
             return name;
         }
 
-        private Task<bool> IsUsedAsync(
+        private async Task<bool> IsUsedAsync(
             Guid id,
             CancellationToken cancellationToken)
         {
-            return _context.Media.AnyAsync(
+            var referencedByMediaRelation = await _context.Media.AnyAsync(
                 m => m.Id == id &&
                 (
                     m.BrandLogos.Any() ||
@@ -69,6 +69,13 @@ namespace Shop_API.Logics.Services.MediaServices
                     m.SiteLogos.Any() ||
                     m.SiteFavicons.Any()
                 ),
+                cancellationToken);
+
+            if (referencedByMediaRelation) return true;
+
+            var mediaId = id.ToString();
+            return await _context.Pages.AnyAsync(
+                p => p.OgImageMediaId == id || (p.Content != null && p.Content.Contains(mediaId)),
                 cancellationToken);
         }
 
