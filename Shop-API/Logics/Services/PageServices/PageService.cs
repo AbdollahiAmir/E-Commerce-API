@@ -90,8 +90,7 @@ namespace Shop_API.Logics.Services.PageServices
                 }).ToListAsync(cancellationToken);
             return new PagedResult<AdminPageListDto>
             {
-                Items = items, Page = page, PageSize = pageSize, TotalCount = total,
-                TotalPages = (int)Math.Ceiling(total / (double)pageSize)
+                Items = items, Page = page, PageSize = pageSize, TotalCount = total
             };
         }
 
