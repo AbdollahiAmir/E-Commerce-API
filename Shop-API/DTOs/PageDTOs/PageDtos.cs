@@ -30,7 +30,7 @@ namespace Shop_API.DTOs.PageDTOs
     {
     }
 
-    public class PageStatusRequestDto
+    public class SetPageActiveDto
     {
         public bool IsActive { get; set; }
     }
@@ -72,13 +72,6 @@ namespace Shop_API.DTOs.PageDTOs
         public string? MetaKeywords { get; set; }
         public string? OgImageUrl { get; set; }
         public DateTime UpdatedAt { get; set; }
-    }
-
-    public class PublicPageResultDto
-    {
-        public PublicPageDto? Page { get; set; }
-        public string ETag { get; set; } = null!;
-        public bool NotModified { get; set; }
     }
 
     public class PageSlugDto
