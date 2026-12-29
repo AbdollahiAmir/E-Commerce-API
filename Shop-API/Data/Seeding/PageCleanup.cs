@@ -17,7 +17,7 @@ namespace Shop_API.Data.Seeding
             var context = services.GetRequiredService<AppDbContext>();
             foreach (var item in SystemPages)
             {
-                var page = await context.Pages.FirstOrDefaultAsync(p => p.SystemKey == item.Key);
+                var page = await context.Pages.FirstOrDefaultAsync(p => p.SystemKey == item.Key || p.Slug == item.Slug);
                 if (page == null)
                 {
                     page = new Page
@@ -30,6 +30,7 @@ namespace Shop_API.Data.Seeding
                 else
                 {
                     page.Type = "SYSTEM";
+                    page.SystemKey = item.Key;
                     page.Content = null;
                 }
             }
