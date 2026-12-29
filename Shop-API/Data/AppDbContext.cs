@@ -44,7 +44,6 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, ApplicationRole, 
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
     public DbSet<Page> Pages => Set<Page>();
     public DbSet<PageImage> PageImages => Set<PageImage>();
-    public DbSet<StaticPageSlot> StaticPageSlots => Set<StaticPageSlot>();
     public DbSet<ContactMessage> ContactMessages => Set<ContactMessage>();
     public DbSet<DashboardShortcut> DashboardShortcuts => Set<DashboardShortcut>();
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
