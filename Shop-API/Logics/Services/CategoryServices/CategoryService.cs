@@ -467,7 +467,7 @@ namespace Shop_API.Logics.Services.CategoryServices
                 .Where(c => c.ParentCategoryId == id)
                 .ExecuteUpdateAsync(
                     setters => setters
-                        .SetProperty(c => c.ParentCategoryId, (int?)null)
+                        .SetProperty(c => c.ParentCategoryId, category.ParentCategoryId)
                         .SetProperty(c => c.UpdatedAt, (DateTime?)now),
                     cancellationToken);
 
