@@ -11,8 +11,9 @@ namespace Shop_API.Data.Configuration.PageConfigurations
             builder.ToTable("Pages");
             builder.Property(p => p.Slug).IsRequired().HasMaxLength(100);
             builder.Property(p => p.Title).IsRequired().HasMaxLength(150);
-            builder.Property(p => p.Type).IsRequired().HasMaxLength(10);
+            builder.Property(p => p.Type).IsRequired().HasMaxLength(10).HasDefaultValue("CUSTOM");
             builder.Property(p => p.SystemKey).HasMaxLength(80);
+            builder.Property(p => p.IsActive).IsRequired().HasDefaultValue(true);
             builder.Property(p => p.MetaTitle).HasMaxLength(200);
             builder.Property(p => p.MetaDescription).HasMaxLength(320);
             builder.Property(p => p.MetaKeywords).HasMaxLength(500);
