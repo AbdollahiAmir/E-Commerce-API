@@ -13,6 +13,9 @@ namespace Shop_API.Models.PageModels
         public string? MetaDescription { get; set; }
         public string? MetaKeywords { get; set; }
         public Guid? OgImageMediaId { get; set; }
+        public bool ShowInHeader { get; set; }
+        public bool ShowInFooter { get; set; }
+        public int MenuOrder { get; set; }
         public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
         public DateTime? UpdatedAt { get; set; }
         public int? CreatedByUserId { get; set; }
