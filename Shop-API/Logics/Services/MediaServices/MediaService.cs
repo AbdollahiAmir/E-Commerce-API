@@ -481,7 +481,7 @@ namespace Shop_API.Logics.Services.MediaServices
                         m.ProductVariantImages.Any() ||
                         m.ProductImages.Any() ||
                         m.BlogCovers.Any() ||
-                        m.BlogPostImages.Any() || m.PageImages.Any() || m.StaticPageSlots.Any() ||
+                        m.BlogPostImages.Any() ||
                         m.SiteLogos.Any() ||
                         m.SiteFavicons.Any()
                 })
@@ -610,7 +610,7 @@ namespace Shop_API.Logics.Services.MediaServices
                     !m.ProductVariantImages.Any() &&
                     !m.ProductImages.Any() &&
                     !m.BlogCovers.Any() &&
-                    !m.BlogPostImages.Any() && !m.PageImages.Any() && !m.StaticPageSlots.Any() &&
+                    !m.BlogPostImages.Any() &&
                     !m.SiteLogos.Any() &&
                     !m.SiteFavicons.Any())
                 .OrderBy(m => m.CreatedAt)
