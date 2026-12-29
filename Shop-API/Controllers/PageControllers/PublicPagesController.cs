@@ -15,6 +15,14 @@ namespace Shop_API.Controllers.PageControllers
         private readonly IPageService _service;
         public PublicPagesController(IPageService service) => _service = service;
 
+        [HttpGet("system/{systemKey}")]
+        public async Task<IActionResult> GetSystemPage(string systemKey, CancellationToken cancellationToken)
+        {
+            var page = await _service.GetSystemPublicAsync(systemKey, cancellationToken);
+            Response.Headers.CacheControl = "public,max-age=60";
+            return Ok(page);
+        }
+
         [HttpGet("{slug}")]
         public async Task<IActionResult> GetBySlug(string slug, CancellationToken cancellationToken)
         {
