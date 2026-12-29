@@ -27,6 +27,5 @@ namespace Shop_API.Models.PageModels
         public int? CreatedByUserId { get; set; }
         public int? UpdatedByUserId { get; set; }
         public byte[] RowVersion { get; set; } = null!;
-        public ICollection<PageImage> Images { get; set; } = new List<PageImage>();
     }
 }
